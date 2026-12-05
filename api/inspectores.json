@@ -1,0 +1,5 @@
+[
+  { "idInspector": "I-001", "nombreCompleto": "Inspector de Seguridad Demo", "rol": "seguridad", "numeroEmpleado": "EMP-1001" },
+  { "idInspector": "I-002", "nombreCompleto": "Técnico de Mantenimiento Demo", "rol": "mantenimiento", "numeroEmpleado": "EMP-2001" },
+  { "idInspector": "I-003", "nombreCompleto": "Supervisor de Operaciones Demo", "rol": "supervisor", "numeroEmpleado": "EMP-3001" }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "idPunto": "P-001",
+    "codigoZona": "EXT-A01",
+    "nombrePunto": "Acceso principal",
+    "latitudRef": 18.85060,
+    "longitudRef": -99.20030,
+    "radioGeocercaMetros": 50,
+    "esInteriorSinGPS": false,
+    "checklistItems": ["Pluma de acceso funcional", "Luminarias encendidas", "Cámara CCTV operando"]
+  },
+  {
+    "idPunto": "P-002",
+    "codigoZona": "EXT-A02",
+    "nombrePunto": "Estacionamiento norte",
+    "latitudRef": 18.85120,
+    "longitudRef": -99.19980,
+    "radioGeocercaMetros": 50,
+    "esInteriorSinGPS": false,
+    "checklistItems": ["Malla perimetral sin daños", "Luminarias encendidas", "Sin vehículos sospechosos"]
+  },
+  {
+    "idPunto": "P-003",
+    "codigoZona": "INT-A03",
+    "nombrePunto": "Cuarto eléctrico Edificio A",
+    "latitudRef": 18.85090,
+    "longitudRef": -99.20010,
+    "radioGeocercaMetros": 30,
+    "esInteriorSinGPS": true,
+    "checklistItems": ["Tablero cerrado con llave", "Sin olor a quemado", "Extintor vigente", "Sin humedad en piso"]
+  },
+  {
+    "idPunto": "P-004",
+    "codigoZona": "EXT-A04",
+    "nombrePunto": "Puerta de emergencia sur",
+    "latitudRef": 18.85000,
+    "longitudRef": -99.20060,
+    "radioGeocercaMetros": 50,
+    "esInteriorSinGPS": false,
+    "checklistItems": ["Puerta cerrada y sin forzar", "Señalización visible", "Barra antipánico funcional"]
+  },
+  {
+    "idPunto": "P-005",
+    "codigoZona": "SOT-B01",
+    "nombrePunto": "Sótano B – Cisterna",
+    "latitudRef": 18.85150,
+    "longitudRef": -99.20100,
+    "radioGeocercaMetros": 30,
+    "esInteriorSinGPS": true,
+    "checklistItems": ["Bomba sin fugas", "Nivel de agua normal", "Iluminación de emergencia"]
+  },
+  {
+    "idPunto": "P-006",
+    "codigoZona": "SOT-B02",
+    "nombrePunto": "Sótano B – Cuarto de máquinas",
+    "latitudRef": 18.85160,
+    "longitudRef": -99.20090,
+    "radioGeocercaMetros": 30,
+    "esInteriorSinGPS": true,
+    "checklistItems": ["Compresor sin ruido anormal", "Sin fugas de aceite", "Ventilación operando"]
+  }
+]

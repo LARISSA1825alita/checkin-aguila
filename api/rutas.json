@@ -1,0 +1,18 @@
+[
+  {
+    "idRuta": "R-001",
+    "nombreRuta": "Perímetro Edificio A",
+    "turno": "matutino",
+    "puntosOrdenados": ["P-001", "P-002", "P-003", "P-004"],
+    "toleranciaMinutos": 15,
+    "activa": true
+  },
+  {
+    "idRuta": "R-002",
+    "nombreRuta": "Sótanos y cuartos de máquinas",
+    "turno": "nocturno",
+    "puntosOrdenados": ["P-005", "P-006", "P-003"],
+    "toleranciaMinutos": 20,
+    "activa": true
+  }
+]
