@@ -112,6 +112,31 @@
     <form method="dialog"><button class="btn btn--primary">Entendido</button></form>
   </dialog>
 
+  <!-- Pre-permiso de ubicación: el GPS no se pide hasta pulsar Continuar -->
+  <dialog id="dlg-geo" class="dialogo">
+    <h3>Ubicación de este punto</h3>
+    <p>CheckIn Águila usará el GPS solo para comprobar que estás dentro de la geocerca de este punto de control. No se rastrea el recorrido ni se guarda la posición si cancelas.</p>
+    <button type="button" id="btn-geo-aceptar" class="btn btn--primary">Continuar y permitir ubicación</button>
+    <button type="button" id="btn-geo-cancelar" class="btn">Ahora no</button>
+  </dialog>
+
+  <!-- Pre-permiso de cámara, antes de getUserMedia -->
+  <dialog id="dlg-camara-permiso" class="dialogo">
+    <h3>Foto de evidencia</h3>
+    <p>La foto se usa solo como evidencia del hallazgo. Se comprime en el teléfono y queda guardada con el ticket de mantenimiento. La cámara se apaga en cuanto capturas o cancelas.</p>
+    <button type="button" id="btn-cam-aceptar" class="btn btn--primary">Continuar y abrir cámara</button>
+    <button type="button" id="btn-cam-cancelar" class="btn">Ahora no</button>
+  </dialog>
+
+  <!-- Vista previa. playsinline evita el video a pantalla completa en iOS. -->
+  <dialog id="dlg-camara" class="dialogo">
+    <h3>Capturar evidencia</h3>
+    <video id="camara-video" class="video-evidencia" autoplay playsinline muted></video>
+    <button type="button" id="btn-capturar" class="btn btn--primary">Capturar foto</button>
+    <button type="button" id="btn-cerrar-camara" class="btn">Cancelar</button>
+  </dialog>
+  <canvas id="canvas-compresion" hidden></canvas>
+
   <!-- Notificaciones breves -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
@@ -119,6 +144,7 @@
   <script src="./js/db-helper.js"></script>
   <script src="./js/geo-helper.js"></script>
   <script src="./js/camera-helper.js"></script>
+  <script src="./js/sync-helper.js"></script>
   <script src="./js/geocerca.js"></script>
   <script src="./js/rondin.js"></script>
   <script src="./js/tickets.js"></script>
