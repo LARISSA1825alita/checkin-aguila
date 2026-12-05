@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="CheckIn Águila: control de rondines, mantenimiento preventivo y auditoría de infraestructura offline-first.">
+  <meta name="theme-color" content="#102340">
+
+  <!-- iOS / Safari -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CheckIn Águila">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icons/favicon-32.png">
+  <link rel="stylesheet" href="./css/styles.css">
+  <title>CheckIn Águila</title>
+</head>
+<body>
+  <!-- ===================== APP SHELL: CABECERA ===================== -->
+  <header class="app-header">
+    <div class="marca">
+      <img src="./icons/icon-192.png" alt="" width="32" height="32">
+      <h1>CheckIn Águila</h1>
+    </div>
+    <span id="estado-red" class="chip chip--online" role="status" aria-live="polite">En línea</span>
+  </header>
+
+  <!-- ===================== APP SHELL: CONTENIDO ===================== -->
+  <main id="contenido" class="app-main">
+
+    <!-- Vista: Rondín (Integrante 4) -->
+    <section id="vista-rondin" class="vista" data-vista="rondin">
+      <h2>Rondín en curso</h2>
+      <div class="card">
+        <label for="sel-ruta">Ruta asignada</label>
+        <select id="sel-ruta">
+          <option value="">Cargando rutas…</option>
+        </select>
+        <button type="button" id="btn-iniciar-rondin" class="btn btn--primary" disabled>Iniciar rondín</button>
+      </div>
+      <!-- Lista de puntos de control de la ruta (la llena rondin.js) -->
+      <ol id="lista-puntos" class="lista-puntos" aria-label="Puntos de control"></ol>
+      <!-- Detalle del punto activo: geocerca / Plan B / checklist (rondin.js) -->
+      <div id="punto-activo" class="card" hidden></div>
+    </section>
+
+    <!-- Vista: Tickets de mantenimiento (Integrante 5) -->
+    <section id="vista-tickets" class="vista" data-vista="tickets" hidden>
+      <h2>Tickets de mantenimiento</h2>
+      <div id="lista-tickets" class="lista-tickets">
+        <p class="vacio">Sin tickets registrados.</p>
+      </div>
+    </section>
+
+    <!-- Vista: Panel de supervisión (Integrante 5) -->
+    <section id="vista-panel" class="vista" data-vista="panel" hidden>
+      <h2>Panel de supervisión</h2>
+      <div id="panel-cumplimiento" class="grid-kpi">
+        <p class="vacio">El tablero de cumplimiento por turno aparecerá aquí.</p>
+      </div>
+    </section>
+
+    <!-- Vista: Ajustes / instalación (Integrante 1) -->
+    <section id="vista-ajustes" class="vista" data-vista="ajustes" hidden>
+      <h2>Ajustes</h2>
+
+      <div class="card" id="card-instalar">
+        <h3>Instalar aplicación</h3>
+        <p id="texto-instalar">Instala CheckIn Águila para usarla sin conexión durante todo el turno.</p>
+        <button type="button" id="btn-instalar" class="btn btn--primary" hidden>Instalar en este dispositivo</button>
+        <button type="button" id="btn-guia-ios" class="btn" hidden>Ver cómo instalar en iPhone</button>
+        <p id="ya-instalada" class="ok" hidden>La aplicación ya está instalada.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== APP SHELL: NAVEGACIÓN INFERIOR ===================== -->
+  <nav class="app-nav" aria-label="Navegación principal">
+    <a href="#rondin" data-ir="rondin" class="activo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg>
+      <span>Rondín</span>
+    </a>
+    <a href="#tickets" data-ir="tickets">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v4a2 2 0 0 1 0 4v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 1 0-4zm-9 7.5h-2v-2h2v2zm0-4.5h-2V6.5h2V13z"/></svg>
+      <span>Tickets</span>
+    </a>
+    <a href="#panel" data-ir="panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4V10H4v10zm6 0h4V4h-4v16zm6 0h4v-7h-4v7z"/></svg>
+      <span>Panel</span>
+    </a>
+    <a href="#ajustes" data-ir="ajustes">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+      <span>Ajustes</span>
+    </a>
+  </nav>
+
+  <!-- Guía de instalación manual para iOS (Compartir → Agregar a inicio) -->
+  <dialog id="dlg-ios" class="dialogo">
+    <h3>Instalar en iPhone / iPad</h3>
+    <ol class="pasos-ios">
+      <li>Abre esta página en <strong>Safari</strong>.</li>
+      <li>Toca el botón <strong>Compartir</strong>
+        <svg class="ico-inline" viewBox="0 0 24 24" aria-label="icono compartir"><path d="M12 3l-4 4h3v8h2V7h3l-4-4zM5 10v10h14V10h-3v2h1v6H7v-6h1v-2H5z"/></svg>
+        en la barra inferior.</li>
+      <li>Elige <strong>Agregar a inicio</strong>.</li>
+      <li>Confirma con <strong>Agregar</strong>. Abre la app desde el ícono nuevo.</li>
+    </ol>
+    <p class="muted">Nota: en iOS la app instalada tiene sus propios permisos de cámara y ubicación, distintos de los de Safari.</p>
+    <form method="dialog"><button class="btn btn--primary">Entendido</button></form>
+  </dialog>
+
+  <!-- Notificaciones breves -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Módulos (orden: utilidades → negocio → arranque) -->
+  <script src="./js/db-helper.js"></script>
+  <script src="./js/geo-helper.js"></script>
+  <script src="./js/camera-helper.js"></script>
+  <script src="./js/geocerca.js"></script>
+  <script src="./js/rondin.js"></script>
+  <script src="./js/tickets.js"></script>
+  <script src="./js/panel.js"></script>
+  <script src="./js/install.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
