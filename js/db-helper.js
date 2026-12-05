@@ -96,3 +96,41 @@ var DB = {
     return DB.transaccion(store, 'readwrite', function (s) { return s.delete(clave); });
   }
 };
+
+/* ---------- Carga inicial de catálogos ----------
+   Descargamos rutas y puntos al mismo tiempo con Promise.all().
+   El Service Worker los sirve desde caché (Cache First + TTL),
+   así que también funciona sin red si ya se abrieron antes. */
+function descargarJSON(archivo) {
+  return fetch(API_BASE + archivo).then(function (respuesta) { return respuesta.json(); });
+}
+
+function cargarCatalogos() {
+  return Promise.all([descargarJSON('rutas.json'), descargarJSON('puntos.json')])
+    .then(function (datos) {
+      var rutas = datos[0];
+      var puntos = datos[1];
+      var guardados = [];
+
+      rutas.forEach(function (ruta) {
+        guardados.push(DB.actualizar('rutas_control', ruta));
+      });
+      // Cada punto trae sus checklistItems: lo guardamos completo por idPunto
+      puntos.forEach(function (punto) {
+        guardados.push(DB.actualizar('checklists_zona', punto));
+      });
+
+      return Promise.all(guardados);
+    })
+    .then(function (resultado) {
+      console.log('[db] Catálogos guardados en IndexedDB:', resultado.length);
+    })
+    .catch(function (error) {
+      console.log('[db] No se pudieron guardar los catálogos:', error);
+    });
+}
+
+// sw.js también puede cargar este archivo (importScripts) y ahí no existe document
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', cargarCatalogos);
+}
