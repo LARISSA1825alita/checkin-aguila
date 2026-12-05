@@ -98,6 +98,34 @@ python3 -m http.server 8765
 
 Abrir `http://localhost:8765` (el Service Worker funciona en `localhost` sin HTTPS).
 
-## IndexedDB, Background Sync y Geocercas
+## IndexedDB y patrón Outbox (`js/db-helper.js`)
 
-_Secciones a documentar por los integrantes 2, 3 y 4._
+Base de datos `checkin_aguila`, versión 1. Los stores se crean en `onupgradeneeded`.
+
+| Object Store | Clave (`keyPath`) | Índice | Qué guarda |
+| --- | --- | --- | --- |
+| `rutas_control` | `idRuta` | — | Rutas descargadas de `api/rutas.json` |
+| `checklists_zona` | `idPunto` | — | Puntos con sus `checklistItems` (`api/puntos.json`) |
+| `outbox_rondines` | `folioRondin` | `estatusSync` | Registros de rondín por enviar |
+| `ordenes_mantenimiento` | `folioTicket` | `estatusSync` | Tickets de mantenimiento por enviar |
+
+**Funciones (todas regresan una Promesa):**
+
+- `DB.abrir()`, `DB.agregar(store, objeto)`, `DB.obtener(store, clave)`,
+  `DB.listar(store, indice, valor)`, `DB.actualizar(store, objeto)`, `DB.eliminar(store, clave)`
+- `Outbox.encolarRondin(registro)`, `Outbox.encolarTicket(ticket)`,
+  `Outbox.pendientes()`, `Outbox.marcarSincronizado(store, clave)`
+
+**Estados de `estatusSync`:**
+
+| Estado | Significado |
+| --- | --- |
+| `pendiente` | Guardado en el teléfono, falta enviarlo |
+| `escalado` | Ticket de prioridad `critica` pendiente de enviar (se atiende primero) |
+| `sincronizado` | Ya se envió; queda **bloqueado** (RN-07: `DB.actualizar` rechaza cambios) |
+
+Al abrir la app, `cargarCatalogos()` descarga rutas y puntos con `Promise.all()` y los guarda en IndexedDB.
+
+## Background Sync y Geocercas
+
+_Secciones a documentar por los integrantes 3 y 4._

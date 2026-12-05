@@ -88,8 +88,16 @@ var DB = {
   },
 
   // put: crea el registro o lo reemplaza si ya existe
+  // RN-07: si el registro guardado ya está 'sincronizado', no se puede modificar
   actualizar: function (store, objeto) {
-    return DB.transaccion(store, 'readwrite', function (s) { return s.put(objeto); });
+    var clave = objeto[CLAVES[store]];
+
+    return DB.obtener(store, clave).then(function (guardado) {
+      if (guardado && guardado.estatusSync === 'sincronizado') {
+        return Promise.reject(new Error('RN-07: el registro ' + clave + ' ya está sincronizado y no se puede modificar'));
+      }
+      return DB.transaccion(store, 'readwrite', function (s) { return s.put(objeto); });
+    });
   },
 
   eliminar: function (store, clave) {
