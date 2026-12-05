@@ -53,7 +53,8 @@ var DB = {
   /* ---------- Ayudante: hacer una operación en un store ----------
      modo: 'readonly' para leer, 'readwrite' para escribir.
      operacion: función que recibe el store y regresa la petición (add, get, put...).
-     Resolvemos en tx.oncomplete (todo se guardó) y rechazamos en tx.onerror. */
+     Resolvemos en tx.oncomplete (todo se guardó) y rechazamos en tx.onerror
+     con el error de la petición (por ejemplo, clave repetida en add). */
   transaccion: function (store, modo, operacion) {
     return DB.abrir().then(function (db) {
       return new Promise(function (resolve, reject) {
@@ -61,7 +62,7 @@ var DB = {
         var peticion = operacion(tx.objectStore(store));
 
         tx.oncomplete = function () { resolve(peticion.result); };
-        tx.onerror = function () { reject(tx.error); };
+        tx.onerror = function () { reject(peticion.error); }; // el error viene de la petición
       });
     });
   },
