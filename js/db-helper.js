@@ -134,3 +134,45 @@ function cargarCatalogos() {
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', cargarCatalogos);
 }
+
+/* ---------- Patrón Outbox ----------
+   Todo lo que el inspector registra se guarda primero aquí con
+   estatusSync 'pendiente'. El Background Sync (Integrante 3) después
+   lee los pendientes, los envía y los marca como 'sincronizado'. */
+var Outbox = {
+  encolarRondin: function (registro) {
+    registro.estatusSync = 'pendiente';
+    return DB.agregar('outbox_rondines', registro);
+  },
+
+  // Un ticket de prioridad 'critica' queda 'escalado' para que el supervisor lo vea primero
+  encolarTicket: function (ticket) {
+    if (ticket.prioridad === 'critica') {
+      ticket.estatusSync = 'escalado';
+    } else {
+      ticket.estatusSync = 'pendiente';
+    }
+    return DB.agregar('ordenes_mantenimiento', ticket);
+  },
+
+  // Para el Integrante 3: todo lo que falta enviar, leído de los dos stores en paralelo
+  pendientes: function () {
+    return Promise.all([
+      DB.listar('outbox_rondines', 'estatusSync', 'pendiente'),
+      DB.listar('ordenes_mantenimiento', 'estatusSync', 'pendiente'),
+      DB.listar('ordenes_mantenimiento', 'estatusSync', 'escalado')
+    ]).then(function (listas) {
+      return {
+        rondines: listas[0],
+        tickets: listas[1].concat(listas[2])
+      };
+    });
+  },
+
+  marcarSincronizado: function (store, clave) {
+    return DB.obtener(store, clave).then(function (registro) {
+      registro.estatusSync = 'sincronizado';
+      return DB.actualizar(store, registro);
+    });
+  }
+};
