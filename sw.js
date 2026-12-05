@@ -3,9 +3,12 @@
    Integrante 1: estrategias de caché
    Integrante 3: Background Sync (sección al final)
    Sin async/await: solo Promesas.
+   db-helper se importa primero: el sync usa el mismo Outbox que la página.
    ========================================================= */
 
-var VERSION = 'v1';
+importScripts('./js/db-helper.js');
+
+var VERSION = 'v2';
 var CACHE_SHELL = 'shell-' + VERSION;
 var CACHE_DATOS = 'datos-' + VERSION;   // rutas, puntos, checklists, inspectores
 
@@ -25,6 +28,7 @@ var ARCHIVOS_SHELL = [
   './js/db-helper.js',
   './js/geo-helper.js',
   './js/camera-helper.js',
+  './js/sync-helper.js',
   './js/geocerca.js',
   './js/rondin.js',
   './js/tickets.js',
@@ -151,5 +155,119 @@ self.addEventListener('fetch', function (evento) {
 
 /* =========================================================
    BACKGROUND SYNC (Integrante 3)
-   self.addEventListener('sync', ...) va aquí.
+   Lee el outbox de IndexedDB (db-helper.js) y, si hay red,
+   marca rondines y tickets como 'sincronizado'.
+   Chrome/Android dispara el evento 'sync' aunque la PWA esté cerrada.
+   Safari no tiene SyncManager: la página manda { tipo: 'sincronizar' }.
+   La API es estática: GitHub Pages responde 404 o 405 y el servidor
+   local responde 501. Esa respuesta HTTP confirma que hay red; sin
+   red, fetch rechaza y el navegador reintenta el sync.
    ========================================================= */
+
+var envioEnCurso = null;
+var repetirEnvio = false;
+
+function avisarClientes(mensaje) {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then(function (clientes) {
+      clientes.forEach(function (cliente) { cliente.postMessage(mensaje); });
+    });
+}
+
+function publicar(lote) {
+  return fetch('./api/sincronizar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rondines: lote.rondines, tickets: lote.tickets })
+  }).then(function () {
+    // Cualquier respuesta HTTP confirma que hay red. Sin red, fetch rechaza.
+    // GitHub Pages contesta 404 o 405; el servidor de prueba local contesta 501.
+    return true;
+  });
+}
+
+function marcarLote(lote) {
+  var marcas = [];
+  lote.rondines.forEach(function (registro) {
+    marcas.push(Outbox.marcarSincronizado('outbox_rondines', registro.folioRondin));
+  });
+  lote.tickets.forEach(function (ticket) {
+    marcas.push(Outbox.marcarSincronizado('ordenes_mantenimiento', ticket.folioTicket));
+  });
+  return Promise.all(marcas);
+}
+
+function enviarPendientes(opciones) {
+  // Si ya hay un envío, al terminar se lee otra vez la cola: un rondín
+  // guardado a mitad del sync no puede quedarse pendiente.
+  if (envioEnCurso) {
+    repetirEnvio = true;
+    return envioEnCurso;
+  }
+  opciones = opciones || {};
+  repetirEnvio = false;
+
+  var trabajo = Outbox.pendientes().then(function (lote) {
+    lote.rondines = lote.rondines || [];
+    lote.tickets = lote.tickets || [];
+
+    if (lote.rondines.length === 0 && lote.tickets.length === 0) {
+      return { rondines: 0, tickets: 0, total: 0 };
+    }
+
+    return publicar(lote).then(function () {
+      return marcarLote(lote);
+    }).then(function () {
+      return {
+        rondines: lote.rondines.length,
+        tickets: lote.tickets.length,
+        total: lote.rondines.length + lote.tickets.length
+      };
+    });
+  }).then(function (resumen) {
+    if (resumen.total > 0) {
+      return avisarClientes({
+        tipo: 'sincronizado',
+        rondines: resumen.rondines,
+        tickets: resumen.tickets,
+        total: resumen.total
+      }).then(function () { return resumen; });
+    }
+    return resumen;
+  });
+
+  envioEnCurso = trabajo.then(function (resumen) {
+    var hayQueRepetir = repetirEnvio;
+    envioEnCurso = null;
+    repetirEnvio = false;
+    if (!hayQueRepetir) { return resumen; }
+    return enviarPendientes(opciones).then(function (extra) {
+      return {
+        rondines: resumen.rondines + extra.rondines,
+        tickets: resumen.tickets + extra.tickets,
+        total: resumen.total + extra.total
+      };
+    });
+  }, function (error) {
+    envioEnCurso = null;
+    repetirEnvio = false;
+    if (!opciones.avisarError) { throw error; }
+    return avisarClientes({
+      tipo: 'sync-error',
+      mensaje: 'Sin conexión. Los registros se enviarán al volver la red.'
+    }).then(function () { throw error; });
+  });
+
+  return envioEnCurso;
+}
+
+self.addEventListener('sync', function (evento) {
+  if (evento.tag !== 'sync-outbox') { return; }
+  evento.waitUntil(enviarPendientes());
+});
+
+self.addEventListener('message', function (evento) {
+  var datos = evento.data || {};
+  if (datos.tipo !== 'sincronizar') { return; }
+  evento.waitUntil(enviarPendientes({ avisarError: true }));
+});
