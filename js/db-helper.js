@@ -50,8 +50,49 @@ var DB = {
     });
   },
 
-  agregar: function (store, objeto) {},  // TODO Integrante 2
-  obtener: function (store, clave) {},   // TODO Integrante 2
-  listar: function (store) {},           // TODO Integrante 2
-  actualizar: function (store, objeto) {} // TODO Integrante 2 (RN-07: no modificar si está 'sincronizado')
+  /* ---------- Ayudante: hacer una operación en un store ----------
+     modo: 'readonly' para leer, 'readwrite' para escribir.
+     operacion: función que recibe el store y regresa la petición (add, get, put...).
+     Resolvemos en tx.oncomplete (todo se guardó) y rechazamos en tx.onerror. */
+  transaccion: function (store, modo, operacion) {
+    return DB.abrir().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(store, modo);
+        var peticion = operacion(tx.objectStore(store));
+
+        tx.oncomplete = function () { resolve(peticion.result); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  },
+
+  /* ---------- CRUD ---------- */
+  // add: falla si ya existe un registro con la misma clave
+  agregar: function (store, objeto) {
+    return DB.transaccion(store, 'readwrite', function (s) { return s.add(objeto); });
+  },
+
+  obtener: function (store, clave) {
+    return DB.transaccion(store, 'readonly', function (s) { return s.get(clave); });
+  },
+
+  // Sin índice: regresa todo. Con índice: solo los que tengan ese valor
+  // Ejemplo: DB.listar('outbox_rondines', 'estatusSync', 'pendiente')
+  listar: function (store, indice, valor) {
+    return DB.transaccion(store, 'readonly', function (s) {
+      if (indice) {
+        return s.index(indice).getAll(valor);
+      }
+      return s.getAll();
+    });
+  },
+
+  // put: crea el registro o lo reemplaza si ya existe
+  actualizar: function (store, objeto) {
+    return DB.transaccion(store, 'readwrite', function (s) { return s.put(objeto); });
+  },
+
+  eliminar: function (store, clave) {
+    return DB.transaccion(store, 'readwrite', function (s) { return s.delete(clave); });
+  }
 };
