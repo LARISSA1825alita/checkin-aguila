@@ -9,7 +9,10 @@ var VERSION = 'v1';
 var CACHE_SHELL = 'shell-' + VERSION;
 var CACHE_DATOS = 'datos-' + VERSION;   // rutas, puntos, checklists, inspectores
 
+var CACHE_DINAMICO = 'dinamico-' + VERSION; // tablero e historial de tickets
+
 var TTL_DATOS = 24 * 60 * 60 * 1000;    // 24 horas en milisegundos
+var MAX_DINAMICO = 30;                  // máximo de respuestas en la caché dinámica
 
 // App Shell: todo lo necesario para abrir la app sin red
 var ARCHIVOS_SHELL = [
@@ -92,11 +95,44 @@ function cacheFirstConTTL(peticion) {
   });
 }
 
+/* ---------- Estrategia: Network First (tablero de tickets) ----------
+   Primero la red para ver lo más reciente; si falla, la caché. */
+function limitarCache(nombreCache, maximo) {
+  return caches.open(nombreCache).then(function (cache) {
+    return cache.keys().then(function (peticiones) {
+      if (peticiones.length > maximo) {
+        // cache.keys() regresa en orden de inserción: la [0] es la más vieja (FIFO)
+        return cache.delete(peticiones[0]).then(function () {
+          return limitarCache(nombreCache, maximo);
+        });
+      }
+    });
+  });
+}
+
+function networkFirst(peticion) {
+  return fetch(peticion)
+    .then(function (respuestaRed) {
+      var copia = respuestaRed.clone();
+      caches.open(CACHE_DINAMICO)
+        .then(function (cache) { return cache.put(peticion, copia); })
+        .then(function () { return limitarCache(CACHE_DINAMICO, MAX_DINAMICO); });
+      return respuestaRed;
+    })
+    .catch(function () {
+      return caches.match(peticion);
+    });
+}
+
 /* ---------- FETCH: elegir estrategia según la URL ---------- */
 var URLS_CATALOGOS = ['rutas.json', 'puntos.json', 'inspectores.json'];
 
 function esCatalogo(url) {
   return URLS_CATALOGOS.some(function (archivo) { return url.indexOf('/api/' + archivo) !== -1; });
+}
+
+function esTablero(url) {
+  return url.indexOf('/api/tickets') !== -1 || url.indexOf('/api/historial') !== -1;
 }
 
 self.addEventListener('fetch', function (evento) {
@@ -106,8 +142,14 @@ self.addEventListener('fetch', function (evento) {
 
   if (esCatalogo(url)) {
     evento.respondWith(cacheFirstConTTL(evento.request));
+  } else if (esTablero(url)) {
+    evento.respondWith(networkFirst(evento.request));
   } else {
     evento.respondWith(cacheFirst(evento.request));
   }
 });
 
+/* =========================================================
+   BACKGROUND SYNC (Integrante 3)
+   self.addEventListener('sync', ...) va aquí.
+   ========================================================= */

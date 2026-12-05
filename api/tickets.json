@@ -1,0 +1,12 @@
+[
+  {
+    "folioTicket": "TK-DEMO-0001",
+    "folioRondinOrigen": "RD-DEMO-0001",
+    "idPunto": "P-003",
+    "prioridad": "media",
+    "descripcionFalla": "Extintor con fecha de recarga vencida",
+    "evidenciaFotoBase64": null,
+    "estatusAtencion": "abierto",
+    "estatusSync": "sincronizado"
+  }
+]
