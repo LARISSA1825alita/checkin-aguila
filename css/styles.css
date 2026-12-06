@@ -148,6 +148,29 @@ select, input, textarea {
   font-weight: 600;
 }
 
+.lista-checklist { list-style: none; padding: 0; margin: 0 0 16px; }
+.checklist-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--borde);
+}
+.checklist-item:last-child { border-bottom: none; }
+.checklist-item__texto { margin: 0 0 8px; font-weight: 600; }
+.checklist-item__ops { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.btn-check {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--borde);
+  background: var(--fondo);
+  color: var(--texto);
+  font: inherit; font-weight: 600; font-size: .85rem;
+  cursor: pointer;
+}
+.btn-check.activo { border-color: var(--azul-2); background: var(--azul-2); color: #fff; }
+.btn-check.activo.btn-check--ok { border-color: var(--ok); background: var(--ok); }
+.btn-check.activo.btn-check--falla { border-color: var(--falla); background: var(--falla); }
+
 .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 
 

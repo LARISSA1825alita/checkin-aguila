@@ -198,3 +198,11 @@ La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la c
 - `Geocerca.requierePlanB(punto, posicion, errorGps)` decide si aplica.
 - `Geocerca.validarCodigo(punto, codigoIngresado)` compara con `punto.codigoZona`.
 - Si coincide → `metodoValidacion: 'codigo_interior'`; si la geocerca GPS pasó → `'gps_geocerca'`.
+
+## Flujo de rondín (`js/rondin.js`)
+
+**RN-03 — secuencia:** al iniciar una ruta se pinta `#lista-puntos` con los `puntosOrdenados`. Solo el punto activo se puede registrar; el N no se habilita si el N-1 no está `registrado` u `omitido`. Omitir exige justificación `Acceso bloqueado` o `Área restringida`.
+
+**RN-04 — checklist:** tras validar ubicación (GPS o Plan B) cada ítem de `checklistItems` pide `OK` / `Falla` / `No Aplica`. No se cierra el punto si falta alguno.
+
+**RN-07 — timestamps:** `timestampInicio` y `timestampCierre` se toman con `Date.now()` (sin campos editables). El `RegistroRondin` se guarda con `Outbox.encolarRondin()`. Si hay alguna `Falla`, se llama a `Tickets.crearDesdeHallazgo()` (Integrante 5).

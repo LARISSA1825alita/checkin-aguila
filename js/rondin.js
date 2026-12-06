@@ -1,7 +1,8 @@
 /* =========================================================
    rondin.js – Flujo del rondín (Integrante 4)
    RN-03 secuencia, RN-04 checklist completo, RN-07 timestamps del sistema.
-   Carga rutas, pinta puntos en orden y controla el punto activo.
+   Carga rutas, pinta puntos en orden, valida geocerca/Plan B,
+   cierra el checklist y encola el RegistroRondin en el outbox.
    ========================================================= */
 
 var estadoRondin = {
@@ -12,10 +13,13 @@ var estadoRondin = {
   estados: [],
   timestampInicioPunto: null,
   metodoValidacion: null,
-  posicion: null
+  posicion: null,
+  // Respuestas del checklist del punto activo: 'OK' | 'Falla' | 'No Aplica' | null
+  checklistRespuestas: []
 };
 
 var JUSTIFICACIONES_OMITIR = ['Acceso bloqueado', 'Área restringida'];
+var OPCIONES_CHECKLIST = ['OK', 'Falla', 'No Aplica'];
 
 function cargarRutas() {
   fetch(API_BASE + 'rutas.json')
@@ -70,6 +74,7 @@ function iniciarRondin() {
     estadoRondin.timestampInicioPunto = null;
     estadoRondin.metodoValidacion = null;
     estadoRondin.posicion = null;
+    estadoRondin.checklistRespuestas = [];
 
     document.getElementById('sel-ruta').disabled = true;
     document.getElementById('btn-iniciar-rondin').disabled = true;
@@ -125,6 +130,7 @@ function mostrarPuntoActivo() {
   estadoRondin.timestampInicioPunto = null;
   estadoRondin.metodoValidacion = null;
   estadoRondin.posicion = null;
+  estadoRondin.checklistRespuestas = [];
 
   var html = '<h3>' + punto.nombrePunto + '</h3>' +
     '<p class="muted">Código de zona: <strong>' + punto.codigoZona + '</strong>' +
@@ -188,7 +194,7 @@ function verificarPuntoActivo() {
 
     estadoRondin.metodoValidacion = resultado.metodoValidacion;
     toast('Geocerca OK · ' + resultado.distanciaMetros + ' m del punto');
-    marcarPuntoRegistrado();
+    mostrarChecklist();
   }).catch(function (error) {
     if (Geocerca.requierePlanB(punto, null, error)) {
       mostrarPlanB('GPS no disponible (' + (error.code || 'error') +
@@ -230,10 +236,145 @@ function validarCodigoPlanB() {
   }
   estadoRondin.metodoValidacion = resultado.metodoValidacion;
   toast('Plan B OK · código de zona correcto');
-  marcarPuntoRegistrado();
+  mostrarChecklist();
 }
 
-/* RN-03: omitir solo con justificación permitida. */
+/* RN-04: cada ítem con OK / Falla / No Aplica; no se cierra si falta alguno. */
+function mostrarChecklist() {
+  var punto = puntoActivo();
+  var contenedor = document.getElementById('punto-activo');
+  var items = punto.checklistItems || [];
+
+  estadoRondin.checklistRespuestas = items.map(function () { return null; });
+
+  var html = '<h3>' + punto.nombrePunto + '</h3>' +
+    '<p class="muted">Checklist obligatorio · método: ' +
+    estadoRondin.metodoValidacion + '</p>' +
+    '<ul class="lista-checklist" id="lista-checklist">';
+
+  items.forEach(function (texto, indice) {
+    html += '<li class="checklist-item" data-indice="' + indice + '">' +
+      '<p class="checklist-item__texto">' + texto + '</p>' +
+      '<div class="checklist-item__ops" role="group" aria-label="' + texto + '">';
+    OPCIONES_CHECKLIST.forEach(function (opcion) {
+      html += '<button type="button" class="btn-check" data-indice="' + indice +
+        '" data-valor="' + opcion + '">' + opcion + '</button>';
+    });
+    html += '</div></li>';
+  });
+
+  html += '</ul>' +
+    '<button type="button" id="btn-cerrar-punto" class="btn btn--primary" disabled>' +
+    'Cerrar punto</button>';
+
+  contenedor.innerHTML = html;
+  contenedor.hidden = false;
+
+  contenedor.querySelectorAll('.btn-check').forEach(function (boton) {
+    boton.addEventListener('click', function () {
+      elegirRespuestaChecklist(
+        parseInt(boton.getAttribute('data-indice'), 10),
+        boton.getAttribute('data-valor')
+      );
+    });
+  });
+
+  document.getElementById('btn-cerrar-punto').addEventListener('click', cerrarPuntoActivo);
+}
+
+function elegirRespuestaChecklist(indice, valor) {
+  estadoRondin.checklistRespuestas[indice] = valor;
+
+  var item = document.querySelector('.checklist-item[data-indice="' + indice + '"]');
+  if (item) {
+    item.querySelectorAll('.btn-check').forEach(function (boton) {
+      boton.classList.toggle('activo', boton.getAttribute('data-valor') === valor);
+      boton.classList.toggle('btn-check--falla', valor === 'Falla' &&
+        boton.getAttribute('data-valor') === 'Falla');
+      boton.classList.toggle('btn-check--ok', valor === 'OK' &&
+        boton.getAttribute('data-valor') === 'OK');
+    });
+  }
+
+  var completo = estadoRondin.checklistRespuestas.every(function (r) { return r !== null; });
+  document.getElementById('btn-cerrar-punto').disabled = !completo;
+}
+
+/* Arma el RegistroRondin. RN-07: timestamps solo con Date.now(), no editables. */
+function armarRegistroRondin(extras) {
+  var punto = puntoActivo();
+  var items = punto.checklistItems || [];
+  var checklist = [];
+
+  if (!extras.omitido) {
+    items.forEach(function (texto, i) {
+      checklist.push({
+        item: texto,
+        resultado: estadoRondin.checklistRespuestas[i]
+      });
+    });
+  }
+
+  var registro = {
+    folioRondin: 'RD-' + Date.now() + '-' + punto.idPunto,
+    idRuta: estadoRondin.idRuta,
+    idPunto: punto.idPunto,
+    nombrePunto: punto.nombrePunto,
+    timestampInicio: estadoRondin.timestampInicioPunto || Date.now(),
+    timestampCierre: Date.now(),
+    metodoValidacion: extras.omitido ? null : estadoRondin.metodoValidacion,
+    lat: estadoRondin.posicion ? estadoRondin.posicion.lat : null,
+    lng: estadoRondin.posicion ? estadoRondin.posicion.lng : null,
+    precisionMetros: estadoRondin.posicion ? estadoRondin.posicion.precisionMetros : null,
+    checklist: checklist,
+    omitido: !!extras.omitido,
+    justificacionOmitir: extras.justificacionOmitir || null
+  };
+
+  return registro;
+}
+
+function itemsConFalla(registro) {
+  var fallas = [];
+  (registro.checklist || []).forEach(function (entrada) {
+    if (entrada.resultado === 'Falla') {
+      fallas.push(entrada.item);
+    }
+  });
+  return fallas;
+}
+
+/* RN-04 + RN-07: cierra solo si el checklist está completo; encola y avisa a I5. */
+function cerrarPuntoActivo() {
+  var incompleto = estadoRondin.checklistRespuestas.some(function (r) { return r === null; });
+  if (incompleto) {
+    toast('Completa todos los ítems del checklist');
+    return;
+  }
+
+  var registro = armarRegistroRondin({ omitido: false });
+  var fallas = itemsConFalla(registro);
+  var btn = document.getElementById('btn-cerrar-punto');
+  if (btn) { btn.disabled = true; }
+
+  Outbox.encolarRondin(registro).then(function () {
+    if (fallas.length && typeof Tickets !== 'undefined' && Tickets.crearDesdeHallazgo) {
+      return Promise.resolve(Tickets.crearDesdeHallazgo(registro, fallas));
+    }
+  }).then(function () {
+    var indice = estadoRondin.indiceActivo;
+    estadoRondin.estados[indice] = 'registrado';
+    toast(fallas.length
+      ? 'Punto cerrado · ' + fallas.length + ' falla(s) → ticket'
+      : 'Punto cerrado y encolado');
+    avanzarAlSiguiente();
+  }).catch(function (error) {
+    toast(error.message || 'No se pudo guardar el rondín');
+    if (btn) { btn.disabled = false; }
+  });
+}
+
+/* RN-03: omitir solo con justificación permitida; también se encola. */
 function omitirPuntoActivo() {
   var select = document.getElementById('sel-omitir');
   var motivo = select ? select.value : '';
@@ -242,16 +383,20 @@ function omitirPuntoActivo() {
     return;
   }
 
-  var indice = estadoRondin.indiceActivo;
-  estadoRondin.estados[indice] = 'omitido';
-  avanzarAlSiguiente();
-  toast('Punto omitido: ' + motivo);
-}
+  estadoRondin.timestampInicioPunto = estadoRondin.timestampInicioPunto || Date.now();
+  var registro = armarRegistroRondin({
+    omitido: true,
+    justificacionOmitir: motivo
+  });
 
-function marcarPuntoRegistrado() {
-  var indice = estadoRondin.indiceActivo;
-  estadoRondin.estados[indice] = 'registrado';
-  avanzarAlSiguiente();
+  Outbox.encolarRondin(registro).then(function () {
+    var indice = estadoRondin.indiceActivo;
+    estadoRondin.estados[indice] = 'omitido';
+    toast('Punto omitido: ' + motivo);
+    avanzarAlSiguiente();
+  }).catch(function (error) {
+    toast(error.message || 'No se pudo guardar la omisión');
+  });
 }
 
 /* RN-03: no se habilita N si N-1 no está registrado u omitido. */
@@ -261,7 +406,6 @@ function avanzarAlSiguiente() {
   if (siguiente >= estadoRondin.puntos.length) {
     estadoRondin.indiceActivo = -1;
     pintarListaPuntos();
-    document.getElementById('punto-activo').hidden = true;
     document.getElementById('punto-activo').innerHTML =
       '<p class="ok">Rondín terminado. Todos los puntos fueron atendidos.</p>';
     document.getElementById('punto-activo').hidden = false;
