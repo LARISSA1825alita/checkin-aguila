@@ -111,7 +111,42 @@ select, input, textarea {
 .ok { color: var(--ok); font-weight: 600; }
 .vacio { color: var(--muted); text-align: center; padding: 24px 8px; }
 
-.lista-puntos { list-style: none; padding: 0; margin: 0; }
+.lista-puntos { list-style: none; padding: 0; margin: 0 0 16px; }
+
+.punto-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+}
+.punto-item__orden {
+  flex: 0 0 28px; height: 28px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px;
+  background: var(--fondo); color: var(--muted);
+  font-size: .85rem; font-weight: 700;
+}
+.punto-item__nombre { flex: 1; font-weight: 600; min-width: 0; }
+.punto-item__estado { font-size: .75rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+
+.punto-item--activo { border-color: var(--azul-2); }
+.punto-item--activo .punto-item__orden { background: var(--azul-2); color: #fff; }
+.punto-item--activo .punto-item__estado { color: var(--azul-2); }
+.punto-item--registrado .punto-item__estado { color: var(--ok); }
+.punto-item--omitido { opacity: .72; }
+.punto-item--omitido .punto-item__estado { color: var(--aviso); }
+
+.bloque-omitir { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--borde); }
+.aviso-planb {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(242, 166, 35, .15);
+  color: var(--aviso);
+  font-weight: 600;
+}
 
 .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 
