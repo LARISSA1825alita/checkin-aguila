@@ -6,7 +6,7 @@
    Sin async/await: solo Promesas con .then() / .catch()
    ========================================================= */
 
-var API_BASE = './api/';
+// API_BASE lo define db-helper.js (también lo usa el Service Worker).
 
 // Mensaje corto en pantalla
 function toast(mensaje) {

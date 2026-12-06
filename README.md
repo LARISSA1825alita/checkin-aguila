@@ -21,6 +21,7 @@ js/
   db-helper.js      IndexedDB + Outbox                            (I2)
   geo-helper.js     Geolocalización con pre-permiso               (I3)
   camera-helper.js  Cámara con pre-permiso y compresión           (I3)
+  sync-helper.js    Programa el Background Sync desde la página   (I3)
   geocerca.js       Haversine y validación de geocerca            (I4)
   rondin.js         Flujo del rondín, secuencia y checklist       (I4)
   tickets.js        Tickets automáticos                           (I5)
@@ -61,9 +62,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v1` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v1` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v1` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v2` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v2` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v2` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -126,6 +127,44 @@ Base de datos `checkin_aguila`, versión 1. Los stores se crean en `onupgradenee
 
 Al abrir la app, `cargarCatalogos()` descarga rutas y puntos con `Promise.all()` y los guarda en IndexedDB.
 
-## Background Sync y Geocercas
+`Outbox.encolarRondin` y `Outbox.encolarTicket` programan el envío llamando a `Sync.programar()` cuando la página ya cargó `sync-helper.js`. `Outbox.pendientes()` devuelve los tickets `escalado` antes que los `pendiente`. `Outbox.marcarSincronizado` es la única vía para pasar a `sincronizado`; si el registro ya lo está, resuelve sin volver a escribir. `DB.actualizar` sigue rechazando cualquier otra modificación (RN-07).
 
-_Secciones a documentar por los integrantes 3 y 4._
+## Background Sync (`sw.js` + `js/sync-helper.js`)
+
+Al guardar un rondín o un ticket, `Outbox.encolarRondin` / `Outbox.encolarTicket` escriben en IndexedDB y programan el envío.
+
+| Navegador | Cómo se envía |
+| --- | --- |
+| Chrome / Android (`SyncManager`) | `registration.sync.register('sync-outbox')`. El service worker lo procesa con `sync` aunque la PWA se haya cerrado. |
+| Safari / iOS (sin `SyncManager`) | `window.addEventListener('online')` pide el mismo envío al service worker. Solo corre con la app abierta. |
+
+El service worker (`importScripts` de `db-helper.js`):
+
+1. Lee `Outbox.pendientes()` (rondines `pendiente` y tickets `pendiente` o `escalado`; los críticos van primero).
+2. Hace `POST ./api/sincronizar` con el lote. No hay backend: GitHub Pages responde 404 o 405 y el servidor local responde 501. Cualquier respuesta HTTP confirma que hay red. Si no hay red, `fetch` rechaza y el Background Sync reintenta.
+3. Marca cada registro con `Outbox.marcarSincronizado`. Si ya estaba sincronizado, la llamada resuelve y el lote sigue.
+4. Avisa a las ventanas abiertas con `postMessage`.
+
+La página muestra un toast y dispara `checkin-sincronizado` (o `checkin-sync-error`) para que el panel se actualice.
+
+## Hardware ético (`geo-helper.js` y `camera-helper.js`)
+
+Ningún sensor se activa al abrir la aplicación. Primero aparece una tarjeta que explica para qué se usa; el permiso del navegador llega solo si la persona pulsa continuar.
+
+**Ubicación** — `Geo.obtenerPosicion()` resuelve `{ lat, lng, precisionMetros, calidad }`.
+
+| `calidad` | Precisión |
+| --- | --- |
+| `valida` | `<= 40 m` (la que RN-01 puede usar para bloquear por distancia) |
+| `aceptable` | entre 40 m y 100 m |
+| `baja` | `> 100 m` (RN-02: Plan B) |
+
+Si cancelan, el GPS hace timeout o niegan el permiso, la promesa se rechaza con `error.code`: `CANCELADO`, `TIMEOUT`, `PERMISSION_DENIED`, `POSITION_UNAVAILABLE` o `NO_GPS`. La fórmula de Haversine sigue en `geocerca.js`.
+
+**Cámara** — `Camara.tomarEvidencia()` resuelve un JPEG en data URL. RN-06: el frame se dibuja en `#canvas-compresion` a un ancho máximo de 800 px y calidad 0.7. Al capturar o cancelar se llama `track.stop()`. `error.code`: `CANCELADO`, `SIN_CAMARA` o `SIN_VIDEO`.
+
+El `<video id="camara-video" autoplay playsinline muted>` evita que iOS abra el video a pantalla completa.
+
+## Geocercas
+
+_Sección a documentar por el integrante 4._

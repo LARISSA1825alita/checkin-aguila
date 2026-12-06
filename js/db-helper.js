@@ -3,7 +3,11 @@
    Stores: rutas_control, checklists_zona, outbox_rondines, ordenes_mantenimiento
    Estados: 'pendiente' | 'sincronizado' | 'escalado'
    Todas las funciones devuelven una Promesa (new Promise, sin async/await).
+   También lo carga el Service Worker con importScripts: ahí no hay document
+   ni Sync. API_BASE vive aquí para que los catálogos no dependan de app.js.
    ========================================================= */
+
+var API_BASE = './api/';
 
 // Nombre de cada Object Store y el campo que usa como clave
 var CLAVES = {
@@ -40,8 +44,14 @@ var DB = {
       };
 
       peticion.onsuccess = function () {
-        DB.conexion = peticion.result;
-        resolve(DB.conexion);
+        var db = peticion.result;
+        db.onversionchange = function () {
+          db.close();
+          DB.conexion = null;
+        };
+        db.onclose = function () { DB.conexion = null; };
+        DB.conexion = db;
+        resolve(db);
       };
 
       peticion.onerror = function () {
@@ -55,14 +65,28 @@ var DB = {
      operacion: función que recibe el store y regresa la petición (add, get, put...).
      Resolvemos en tx.oncomplete (todo se guardó) y rechazamos en tx.onerror
      con el error de la petición (por ejemplo, clave repetida en add). */
-  transaccion: function (store, modo, operacion) {
+  transaccion: function (store, modo, operacion, reintento) {
     return DB.abrir().then(function (db) {
+      var tx;
+      try {
+        tx = db.transaction(store, modo);
+      } catch (error) {
+        // La conexión se cerró (pasa al volver de segundo plano en el teléfono).
+        DB.conexion = null;
+        if (!reintento && error && error.name === 'InvalidStateError') {
+          return DB.transaccion(store, modo, operacion, true);
+        }
+        return Promise.reject(error);
+      }
+
       return new Promise(function (resolve, reject) {
-        var tx = db.transaction(store, modo);
         var peticion = operacion(tx.objectStore(store));
 
         tx.oncomplete = function () { resolve(peticion.result); };
-        tx.onerror = function () { reject(peticion.error); }; // el error viene de la petición
+        tx.onerror = function (evento) {
+          if (evento && evento.preventDefault) { evento.preventDefault(); }
+          reject(peticion.error || tx.error || new Error('Error en IndexedDB'));
+        };
       });
     });
   },
@@ -148,10 +172,19 @@ if (typeof document !== 'undefined') {
    Todo lo que el inspector registra se guarda primero aquí con
    estatusSync 'pendiente'. El Background Sync (Integrante 3) después
    lee los pendientes, los envía y los marca como 'sincronizado'. */
+/* Después de guardar, la página programa el envío (sync-helper.js).
+   En el Service Worker Sync no existe: ahí solo se lee y se marca. */
+function despuesDeEncolar(clave) {
+  if (typeof Sync === 'undefined' || !Sync.programar) {
+    return Promise.resolve(clave);
+  }
+  return Sync.programar().then(function () { return clave; }, function () { return clave; });
+}
+
 var Outbox = {
   encolarRondin: function (registro) {
     registro.estatusSync = 'pendiente';
-    return DB.agregar('outbox_rondines', registro);
+    return DB.agregar('outbox_rondines', registro).then(despuesDeEncolar);
   },
 
   // Un ticket de prioridad 'critica' queda 'escalado' para que el supervisor lo vea primero
@@ -161,27 +194,37 @@ var Outbox = {
     } else {
       ticket.estatusSync = 'pendiente';
     }
-    return DB.agregar('ordenes_mantenimiento', ticket);
+    return DB.agregar('ordenes_mantenimiento', ticket).then(despuesDeEncolar);
   },
 
-  // Para el Integrante 3: todo lo que falta enviar, leído de los dos stores en paralelo
+  // Lo que falta enviar. Los tickets críticos (escalado) van primero.
   pendientes: function () {
     return Promise.all([
       DB.listar('outbox_rondines', 'estatusSync', 'pendiente'),
-      DB.listar('ordenes_mantenimiento', 'estatusSync', 'pendiente'),
-      DB.listar('ordenes_mantenimiento', 'estatusSync', 'escalado')
+      DB.listar('ordenes_mantenimiento', 'estatusSync', 'escalado'),
+      DB.listar('ordenes_mantenimiento', 'estatusSync', 'pendiente')
     ]).then(function (listas) {
       return {
-        rondines: listas[0],
-        tickets: listas[1].concat(listas[2])
+        rondines: listas[0] || [],
+        tickets: (listas[1] || []).concat(listas[2] || [])
       };
     });
   },
 
+  /* Única escritura permitida sobre un registro ya enviado.
+     Si ya está sincronizado, no falla: el lote puede reintentarse.
+     Si no existe, rechaza. No pasa por DB.actualizar, porque RN-07
+     bloquea las ediciones del usuario, no este cambio de estado. */
   marcarSincronizado: function (store, clave) {
     return DB.obtener(store, clave).then(function (registro) {
+      if (!registro) {
+        return Promise.reject(new Error('No existe el registro ' + clave + ' en ' + store));
+      }
+      if (registro.estatusSync === 'sincronizado') {
+        return clave;
+      }
       registro.estatusSync = 'sincronizado';
-      return DB.actualizar(store, registro);
+      return DB.transaccion(store, 'readwrite', function (s) { return s.put(registro); });
     });
   }
 };
