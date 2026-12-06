@@ -165,6 +165,44 @@ Si cancelan, el GPS hace timeout o niegan el permiso, la promesa se rechaza con 
 
 El `<video id="camara-video" autoplay playsinline muted>` evita que iOS abra el video a pantalla completa.
 
-## Geocercas
+## Geocercas (`js/geocerca.js`)
 
-_Sección a documentar por el integrante 4._
+Motor de distancia y validación de punto (Integrante 4). Vanilla JS, sin librerías.
+
+**Haversine** — `Geocerca.distanciaMetros(lat1, lng1, lat2, lng2)` usa el radio medio de la Tierra `R = 6 371 000 m`:
+
+1. Convierte las diferencias de latitud y longitud a radianes.
+2. `a = sin²(Δφ/2) + cos(φ₁)·cos(φ₂)·sin²(Δλ/2)`
+3. `c = 2·atan2(√a, √(1−a))`
+4. Distancia = `R·c` (metros).
+
+Los puntos de `api/puntos.json` traen `latitudRef`, `longitudRef` y `radioGeocercaMetros`.
+
+**RN-01** — `Geocerca.validar(punto, posicion)`:
+
+| Condición | Resultado |
+| --- | --- |
+| `precisionMetros <= 40` y distancia > radio | `permitido: false` e indica `metrosFuera` |
+| Dentro del radio, o precisión > 40 m | `permitido: true` y `metodoValidacion: 'gps_geocerca'` |
+
+La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la calidad es `baja` (> 100 m) o el punto es interior, entra el Plan B (RN-02).
+
+**RN-02 — Plan B** — verificación física con el código rotulado en la zona:
+
+| Condición | Acción |
+| --- | --- |
+| `esInteriorSinGPS: true` | No se exige GPS; se pide `codigoZona` |
+| Error GPS `TIMEOUT` | Se pide `codigoZona` |
+| `precisionMetros > 100` | Se pide `codigoZona` |
+
+- `Geocerca.requierePlanB(punto, posicion, errorGps)` decide si aplica.
+- `Geocerca.validarCodigo(punto, codigoIngresado)` compara con `punto.codigoZona`.
+- Si coincide → `metodoValidacion: 'codigo_interior'`; si la geocerca GPS pasó → `'gps_geocerca'`.
+
+## Flujo de rondín (`js/rondin.js`)
+
+**RN-03 — secuencia:** al iniciar una ruta se pinta `#lista-puntos` con los `puntosOrdenados`. Solo el punto activo se puede registrar; el N no se habilita si el N-1 no está `registrado` u `omitido`. Omitir exige justificación `Acceso bloqueado` o `Área restringida`.
+
+**RN-04 — checklist:** tras validar ubicación (GPS o Plan B) cada ítem de `checklistItems` pide `OK` / `Falla` / `No Aplica`. No se cierra el punto si falta alguno.
+
+**RN-07 — timestamps:** `timestampInicio` y `timestampCierre` se toman con `Date.now()` (sin campos editables). El `RegistroRondin` se guarda con `Outbox.encolarRondin()`. Si hay alguna `Falla`, se llama a `Tickets.crearDesdeHallazgo()` (Integrante 5).
