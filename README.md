@@ -165,6 +165,24 @@ Si cancelan, el GPS hace timeout o niegan el permiso, la promesa se rechaza con 
 
 El `<video id="camara-video" autoplay playsinline muted>` evita que iOS abra el video a pantalla completa.
 
-## Geocercas
+## Geocercas (`js/geocerca.js`)
 
-_Sección a documentar por el integrante 4._
+Motor de distancia y validación de punto (Integrante 4). Vanilla JS, sin librerías.
+
+**Haversine** — `Geocerca.distanciaMetros(lat1, lng1, lat2, lng2)` usa el radio medio de la Tierra `R = 6 371 000 m`:
+
+1. Convierte las diferencias de latitud y longitud a radianes.
+2. `a = sin²(Δφ/2) + cos(φ₁)·cos(φ₂)·sin²(Δλ/2)`
+3. `c = 2·atan2(√a, √(1−a))`
+4. Distancia = `R·c` (metros).
+
+Los puntos de `api/puntos.json` traen `latitudRef`, `longitudRef` y `radioGeocercaMetros`.
+
+**RN-01** — `Geocerca.validar(punto, posicion)`:
+
+| Condición | Resultado |
+| --- | --- |
+| `precisionMetros <= 40` y distancia > radio | `permitido: false` e indica `metrosFuera` |
+| Dentro del radio, o precisión > 40 m | `permitido: true` y `metodoValidacion: 'gps_geocerca'` |
+
+La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la calidad es `baja` (> 100 m) o el punto es interior, entra el Plan B (RN-02).
