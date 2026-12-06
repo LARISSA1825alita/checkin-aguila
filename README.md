@@ -186,3 +186,15 @@ Los puntos de `api/puntos.json` traen `latitudRef`, `longitudRef` y `radioGeocer
 | Dentro del radio, o precisión > 40 m | `permitido: true` y `metodoValidacion: 'gps_geocerca'` |
 
 La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la calidad es `baja` (> 100 m) o el punto es interior, entra el Plan B (RN-02).
+
+**RN-02 — Plan B** — verificación física con el código rotulado en la zona:
+
+| Condición | Acción |
+| --- | --- |
+| `esInteriorSinGPS: true` | No se exige GPS; se pide `codigoZona` |
+| Error GPS `TIMEOUT` | Se pide `codigoZona` |
+| `precisionMetros > 100` | Se pide `codigoZona` |
+
+- `Geocerca.requierePlanB(punto, posicion, errorGps)` decide si aplica.
+- `Geocerca.validarCodigo(punto, codigoIngresado)` compara con `punto.codigoZona`.
+- Si coincide → `metodoValidacion: 'codigo_interior'`; si la geocerca GPS pasó → `'gps_geocerca'`.

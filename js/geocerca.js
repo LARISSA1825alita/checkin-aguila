@@ -51,5 +51,47 @@ var Geocerca = {
       metrosFuera: 0,
       metodoValidacion: 'gps_geocerca'
     };
+  },
+
+  /* RN-02: Plan B si el punto es interior, el GPS hizo TIMEOUT
+     o la precisión es > 100 m (calidad 'baja'). */
+  requierePlanB: function (punto, posicion, errorGps) {
+    if (punto && punto.esInteriorSinGPS) {
+      return true;
+    }
+    if (errorGps && errorGps.code === 'TIMEOUT') {
+      return true;
+    }
+    if (posicion && posicion.precisionMetros > 100) {
+      return true;
+    }
+    return false;
+  },
+
+  /* Compara el código rotulado con el del punto (sin distinguir mayúsculas). */
+  validarCodigo: function (punto, codigoIngresado) {
+    var esperado = String(punto.codigoZona || '').trim().toUpperCase();
+    var ingresado = String(codigoIngresado || '').trim().toUpperCase();
+
+    if (!ingresado) {
+      return {
+        permitido: false,
+        metodoValidacion: null,
+        mensaje: 'Escribe el código de zona rotulado en el punto'
+      };
+    }
+
+    if (ingresado !== esperado) {
+      return {
+        permitido: false,
+        metodoValidacion: null,
+        mensaje: 'Código de zona incorrecto'
+      };
+    }
+
+    return {
+      permitido: true,
+      metodoValidacion: 'codigo_interior'
+    };
   }
 };
