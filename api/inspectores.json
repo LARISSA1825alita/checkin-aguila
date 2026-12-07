@@ -1,5 +1,5 @@
 [
-  { "idInspector": "I-001", "nombreCompleto": "Inspector de Seguridad Demo", "rol": "seguridad", "numeroEmpleado": "EMP-1001" },
-  { "idInspector": "I-002", "nombreCompleto": "Técnico de Mantenimiento Demo", "rol": "mantenimiento", "numeroEmpleado": "EMP-2001" },
-  { "idInspector": "I-003", "nombreCompleto": "Supervisor de Operaciones Demo", "rol": "supervisor", "numeroEmpleado": "EMP-3001" }
+  {"idInspector": "I-001", "nombreCompleto": "Inspector de Seguridad Demo", "rol": "seguridad", "numeroEmpleado": "EMP1001", "codigoHash": "8663d613ec4453ff13bad152e3ab2bb53c7cdb1f09e5fa3809cde8c5d60a1cae"},
+  {"idInspector": "I-002", "nombreCompleto": "Técnico de Mantenimiento Demo", "rol": "mantenimiento", "numeroEmpleado": "EMP2001", "codigoHash": "c5466e2e2e3f4e05ba088e51951f737bb37eb634db9cd13a7537828c8dddb04a"},
+  {"idInspector": "I-003", "nombreCompleto": "Supervisor de Operaciones Demo", "rol": "supervisor", "numeroEmpleado": "EMP3001", "codigoHash": "a10d191373453aebb344453468467ec8dddd68268e8a4188b95d5063555e6b06"}
 ]

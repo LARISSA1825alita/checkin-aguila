@@ -4,7 +4,20 @@
    El tablero lee ./api/tickets.json (el SW usa Network First).
    ========================================================= */
 var Tickets = {
-  PRIORIDADES: ['baja', 'media', 'critica'],
+  CLAVE_ATENCION: 'checkin_atencion',
+
+  /* El ticket enviado no se modifica (RN-07): el avance de la atención
+     se guarda aparte y se pone encima al mostrarlo. */
+  atencion: function () {
+    return JSON.parse(localStorage.getItem(Tickets.CLAVE_ATENCION) || '{}');
+  },
+
+  cambiarAtencion: function (folio, estatus) {
+    var todos = Tickets.atencion();
+    todos[folio] = estatus;
+    localStorage.setItem(Tickets.CLAVE_ATENCION, JSON.stringify(todos));
+    return Tickets.mostrarTablero();
+  },
 
   /* RN-05: abre el formulario y resuelve solo cuando el ticket ya se guardó.
      rondin.js espera esta promesa antes de avanzar al siguiente punto. */
@@ -128,8 +141,14 @@ var Tickets = {
         porFolio[ticket.folioTicket] = ticket;
       });
 
+      var atencion = Tickets.atencion();
+
       return Object.keys(porFolio)
-        .map(function (folio) { return porFolio[folio]; })
+        .map(function (folio) {
+          return atencion[folio]
+            ? Object.assign({}, porFolio[folio], { estatusAtencion: atencion[folio] })
+            : porFolio[folio];
+        })
         .sort(function (a, b) {
           return (esCritico(b) - esCritico(a)) ||
             (b.timestampCreacion || 0) - (a.timestampCreacion || 0);
@@ -170,7 +189,11 @@ function esCritico(ticket) {
 
 /* Catálogo desde la caché del SW; si falla, la copia de IndexedDB. */
 function leerCatalogo(archivo, store) {
-  return descargarJSON(archivo).catch(function () { return DB.listar(store); });
+  return descargarJSON(archivo)
+    .catch(function () { return DB.listar(store); })
+    .then(function (lista) {
+      return store === 'rutas_control' ? Ubicaciones.rutas(lista) : Ubicaciones.puntos(lista);
+    });
 }
 
 /* La descripción la escribe una persona: nunca se mete como HTML. */
@@ -205,7 +228,18 @@ function tarjetaTicket(ticket, nombrePunto) {
     '<p>' + escaparHTML(ticket.descripcionFalla) + '</p>' +
     foto +
     '<p class="muted">' + escaparHTML(ticket.folioTicket) + ' · ' + sincronizado + '</p>' +
+    botonesAtencion(ticket) +
     '</article>';
+}
+
+function botonesAtencion(ticket) {
+  if (!Sesion.puedeAtender() || ticket.estatusAtencion === 'resuelto') { return ''; }
+  var folio = escaparHTML(ticket.folioTicket);
+
+  return (ticket.estatusAtencion === 'abierto'
+    ? '<button type="button" class="btn" data-folio="' + folio + '" data-estatus="en_proceso">Marcar en proceso</button>'
+    : '') +
+    '<button type="button" class="btn btn--primary" data-folio="' + folio + '" data-estatus="resuelto">Marcar resuelto</button>';
 }
 
 /* El toast queda detrás del diálogo, así que el error se escribe dentro. */
@@ -217,7 +251,13 @@ function mensajeCamara(error) {
 }
 
 // El tablero se repinta al abrir la vista y cuando el SW termina de sincronizar
-document.addEventListener('DOMContentLoaded', function () { Tickets.mostrarTablero(); });
+document.addEventListener('DOMContentLoaded', function () {
+  document.getElementById('lista-tickets').addEventListener('click', function (evento) {
+    var boton = evento.target.closest('button[data-estatus]');
+    if (boton) { Tickets.cambiarAtencion(boton.dataset.folio, boton.dataset.estatus); }
+  });
+  Tickets.mostrarTablero();
+});
 window.addEventListener('hashchange', function () {
   if (location.hash === '#tickets') { Tickets.mostrarTablero(); }
 });

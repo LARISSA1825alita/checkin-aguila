@@ -38,26 +38,24 @@ function cargarRutas() {
     });
 }
 
-/* Lee la ruta elegida y sus puntos ordenados desde IndexedDB (o fetch). */
+/* Lee la ruta y sus puntos desde IndexedDB, con los cambios del supervisor. */
 function cargarPuntosDeRuta(idRuta) {
-  return DB.obtener('rutas_control', idRuta).then(function (ruta) {
+  return Promise.all([DB.listar('rutas_control'), DB.listar('checklists_zona')]).then(function (datos) {
+    var ruta = Ubicaciones.rutas(datos[0]).filter(function (r) { return r.idRuta === idRuta; })[0];
     if (!ruta) {
       return Promise.reject(new Error('Ruta no encontrada'));
     }
-    var ids = ruta.puntosOrdenados || [];
-    var lecturas = ids.map(function (idPunto) {
-      return DB.obtener('checklists_zona', idPunto);
-    });
-    return Promise.all(lecturas).then(function (puntos) {
-      var faltantes = [];
-      puntos.forEach(function (punto, i) {
-        if (!punto) { faltantes.push(ids[i]); }
-      });
-      if (faltantes.length) {
-        return Promise.reject(new Error('Faltan puntos: ' + faltantes.join(', ')));
-      }
-      return { ruta: ruta, puntos: puntos };
-    });
+    if (!ruta.puntosOrdenados.length) {
+      return Promise.reject(new Error('Esta ruta no tiene puntos'));
+    }
+    var porId = {};
+    Ubicaciones.puntos(datos[1]).forEach(function (punto) { porId[punto.idPunto] = punto; });
+
+    var faltantes = ruta.puntosOrdenados.filter(function (id) { return !porId[id]; });
+    if (faltantes.length) {
+      return Promise.reject(new Error('Faltan puntos: ' + faltantes.join(', ')));
+    }
+    return { ruta: ruta, puntos: ruta.puntosOrdenados.map(function (id) { return porId[id]; }) };
   });
 }
 
@@ -96,7 +94,7 @@ function pintarListaPuntos() {
     var estado = estadoRondin.estados[indice];
     html += '<li class="punto-item punto-item--' + estado + '" data-indice="' + indice + '">' +
       '<span class="punto-item__orden">' + (indice + 1) + '</span>' +
-      '<span class="punto-item__nombre">' + punto.nombrePunto + '</span>' +
+      '<span class="punto-item__nombre">' + escaparHTML(punto.nombrePunto) + '</span>' +
       '<span class="punto-item__estado">' + etiquetaEstado(estado) + '</span>' +
       '</li>';
   });
@@ -132,9 +130,9 @@ function mostrarPuntoActivo() {
   estadoRondin.posicion = null;
   estadoRondin.checklistRespuestas = [];
 
-  var html = '<h3>' + punto.nombrePunto + '</h3>' +
-    '<p class="muted">Código de zona: <strong>' + punto.codigoZona + '</strong>' +
-    (punto.esInteriorSinGPS ? ' · Interior (Plan B)' : '') + '</p>' +
+  // El código de zona no se muestra: hay que leerlo en el muro (RN-02)
+  var html = '<h3>' + escaparHTML(punto.nombrePunto) + '</h3>' +
+    (punto.esInteriorSinGPS ? '<p class="muted">Interior sin GPS (Plan B)</p>' : '') +
     '<div id="bloque-verificacion">' +
     '<button type="button" id="btn-verificar-punto" class="btn btn--primary">Verificar ubicación</button>' +
     '</div>' +
@@ -186,6 +184,10 @@ function verificarPuntoActivo() {
     }
 
     var resultado = Geocerca.validar(punto, posicion);
+    if (resultado.usarPlanB) {
+      mostrarPlanB(resultado.mensaje);
+      return;
+    }
     if (!resultado.permitido) {
       toast(resultado.mensaje);
       if (btn) { btn.disabled = false; }
@@ -214,7 +216,7 @@ function mostrarPlanB(mensaje) {
     '<p class="aviso-planb">' + mensaje + '</p>' +
     '<label for="input-codigo-zona">Código de zona</label>' +
     '<input type="text" id="input-codigo-zona" autocomplete="off" ' +
-    'placeholder="Ej. ' + (puntoActivo().codigoZona || '') + '" maxlength="24">' +
+    'placeholder="Rotulado en el muro del punto" maxlength="24">' +
     '<button type="button" id="btn-validar-codigo" class="btn btn--primary">Validar código</button>';
 
   document.getElementById('btn-validar-codigo').addEventListener('click', validarCodigoPlanB);
@@ -247,15 +249,15 @@ function mostrarChecklist() {
 
   estadoRondin.checklistRespuestas = items.map(function () { return null; });
 
-  var html = '<h3>' + punto.nombrePunto + '</h3>' +
+  var html = '<h3>' + escaparHTML(punto.nombrePunto) + '</h3>' +
     '<p class="muted">Checklist obligatorio · método: ' +
     estadoRondin.metodoValidacion + '</p>' +
     '<ul class="lista-checklist" id="lista-checklist">';
 
   items.forEach(function (texto, indice) {
     html += '<li class="checklist-item" data-indice="' + indice + '">' +
-      '<p class="checklist-item__texto">' + texto + '</p>' +
-      '<div class="checklist-item__ops" role="group" aria-label="' + texto + '">';
+      '<p class="checklist-item__texto">' + escaparHTML(texto) + '</p>' +
+      '<div class="checklist-item__ops" role="group" aria-label="' + escaparHTML(texto) + '">';
     OPCIONES_CHECKLIST.forEach(function (opcion) {
       html += '<button type="button" class="btn-check" data-indice="' + indice +
         '" data-valor="' + opcion + '">' + opcion + '</button>';
@@ -319,14 +321,17 @@ function armarRegistroRondin(extras) {
     folioRondin: 'RD-' + Date.now() + '-' + punto.idPunto,
     idRuta: estadoRondin.idRuta,
     idPunto: punto.idPunto,
+    idInspector: Sesion.actual().idInspector,
     nombrePunto: punto.nombrePunto,
     timestampInicio: estadoRondin.timestampInicioPunto || Date.now(),
     timestampCierre: Date.now(),
     metodoValidacion: extras.omitido ? null : estadoRondin.metodoValidacion,
-    lat: estadoRondin.posicion ? estadoRondin.posicion.lat : null,
-    lng: estadoRondin.posicion ? estadoRondin.posicion.lng : null,
-    precisionMetros: estadoRondin.posicion ? estadoRondin.posicion.precisionMetros : null,
-    checklist: checklist,
+    coordenadas: estadoRondin.posicion ? {
+      lat: estadoRondin.posicion.lat,
+      lng: estadoRondin.posicion.lng,
+      precisionMetros: estadoRondin.posicion.precisionMetros
+    } : null,
+    respuestasChecklist: checklist,
     omitido: !!extras.omitido,
     justificacionOmitir: extras.justificacionOmitir || null
   };
@@ -336,7 +341,7 @@ function armarRegistroRondin(extras) {
 
 function itemsConFalla(registro) {
   var fallas = [];
-  (registro.checklist || []).forEach(function (entrada) {
+  (registro.respuestasChecklist || []).forEach(function (entrada) {
     if (entrada.resultado === 'Falla') {
       fallas.push(entrada.item);
     }

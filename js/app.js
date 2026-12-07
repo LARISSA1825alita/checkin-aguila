@@ -18,12 +18,14 @@ function toast(mensaje) {
 
 // Muestra solo la sección cuyo data-vista coincide
 function mostrarVista(nombre) {
+  nombre = Sesion.vistaPermitida(nombre);
   document.querySelectorAll('.vista').forEach(function (vista) {
     vista.hidden = vista.dataset.vista !== nombre;
   });
   document.querySelectorAll('.app-nav a').forEach(function (enlace) {
     enlace.classList.toggle('activo', enlace.dataset.ir === nombre);
   });
+  window.scrollTo(0, 0); // cada vista empieza desde arriba
 }
 
 function vistaActual() {

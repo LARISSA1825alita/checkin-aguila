@@ -25,7 +25,10 @@ js/
   geocerca.js       Haversine y validación de geocerca            (I4)
   rondin.js         Flujo del rondín, secuencia y checklist       (I4)
   tickets.js        Tickets automáticos                           (I5)
-  panel.js          Panel de supervisión                          (I5)
+  panel.js          Panel de supervisión y bitácora               (I5)
+  sesion.js         Inicio de sesión y roles                      (I5)
+  ubicaciones.js    Puntos de control del supervisor              (I5)
+  mapa.js           Selector de ubicación en el mapa              (I5)
 ```
 
 ## Equipo
@@ -62,9 +65,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v6` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v6` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v6` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v12` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v12` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v12` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -127,7 +130,7 @@ Base de datos `checkin_aguila`, versión 1. Los stores se crean en `onupgradenee
 
 Al abrir la app, `cargarCatalogos()` descarga rutas y puntos con `Promise.all()` y los guarda en IndexedDB.
 
-`Outbox.encolarRondin` y `Outbox.encolarTicket` programan el envío llamando a `Sync.programar()` cuando la página ya cargó `sync-helper.js`. `Outbox.pendientes()` devuelve los tickets `escalado` antes que los `pendiente`. `Outbox.marcarSincronizado` es la única vía para pasar a `sincronizado`; si el registro ya lo está, resuelve sin volver a escribir. `DB.actualizar` sigue rechazando cualquier otra modificación (RN-07).
+`Outbox.encolarRondin` y `Outbox.encolarTicket` programan el envío llamando a `Sync.programar()` cuando la página ya cargó `sync-helper.js`. `Outbox.pendientes()` devuelve los tickets `escalado` antes que los `pendiente`. `Outbox.marcarSincronizado` es la única vía para pasar a `sincronizado`; si el registro ya lo está, resuelve sin volver a escribir. `DB.actualizar` y `DB.eliminar` rechazan cualquier otro cambio (RN-07).
 
 ## Background Sync (`sw.js` + `js/sync-helper.js`)
 
@@ -141,7 +144,7 @@ Al guardar un rondín o un ticket, `Outbox.encolarRondin` / `Outbox.encolarTicke
 El service worker (`importScripts` de `db-helper.js`):
 
 1. Lee `Outbox.pendientes()` (rondines `pendiente` y tickets `pendiente` o `escalado`; los críticos van primero).
-2. Hace `POST ./api/sincronizar` con el lote. No hay backend: GitHub Pages responde 404 o 405 y el servidor local responde 501. Cualquier respuesta HTTP confirma que hay red. Si no hay red, `fetch` rechaza y el Background Sync reintenta.
+2. Hace `POST ./api/sincronizar` con el lote. No hay backend: GitHub Pages responde 404 o 405 y el servidor local responde 501. Esas respuestas confirman que hay red; otro error 5xx se reintenta. Si no hay red, `fetch` rechaza y el Background Sync reintenta.
 3. Marca cada registro con `Outbox.marcarSincronizado`. Si ya estaba sincronizado, la llamada resuelve y el lote sigue.
 4. Avisa a las ventanas abiertas con `postMessage`.
 
@@ -183,7 +186,8 @@ Los puntos de `api/puntos.json` traen `latitudRef`, `longitudRef` y `radioGeocer
 | Condición | Resultado |
 | --- | --- |
 | `precisionMetros <= 40` y distancia > radio | `permitido: false` e indica `metrosFuera` |
-| Dentro del radio, o precisión > 40 m | `permitido: true` y `metodoValidacion: 'gps_geocerca'` |
+| Fuera del radio y precisión > 40 m | `permitido: false` y se pide `codigoZona` (Plan B) |
+| Dentro del radio | `permitido: true` y `metodoValidacion: 'gps_geocerca'` |
 
 La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la calidad es `baja` (> 100 m) o el punto es interior, entra el Plan B (RN-02).
 
@@ -192,7 +196,7 @@ La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la c
 | Condición | Acción |
 | --- | --- |
 | `esInteriorSinGPS: true` | No se exige GPS; se pide `codigoZona` |
-| Error GPS `TIMEOUT` | Se pide `codigoZona` |
+| Error GPS `TIMEOUT`, `POSITION_UNAVAILABLE` o `NO_GPS` | Se pide `codigoZona` |
 | `precisionMetros > 100` | Se pide `codigoZona` |
 
 - `Geocerca.requierePlanB(punto, posicion, errorGps)` decide si aplica.
@@ -239,3 +243,21 @@ Un ticket `critica` se guarda con `estatusSync: 'escalado'` (`Outbox.encolarTick
 - el tablero lo coloca primero, con borde rojo
 
 El aviso depende de la prioridad y no de `estatusSync`, porque `escalado` pasa a `sincronizado` al enviarse y la falla sigue abierta.
+
+## Sesión y roles (`js/sesion.js`)
+
+Se entra con usuario (el `numeroEmpleado`, solo letras y números) y código. `api/inspectores.json` guarda la huella SHA-256 (`crypto.subtle`) y no el código; los códigos se comparten fuera del repositorio. Cada rondín guarda el `idInspector`.
+
+| Rol | Vistas |
+| --- | --- |
+| `seguridad` | Rondín, Tickets, Ajustes |
+| `mantenimiento` | Tickets (puede atenderlos), Rondín, Ajustes |
+| `supervisor` | Panel, Tickets (puede atenderlos), Puntos, Rondín, Ajustes |
+
+El login identifica y organiza, no protege: la app es un sitio estático público y los datos viven en cada dispositivo.
+
+## Puntos de control y atención de tickets
+
+- **Puntos** (`js/ubicaciones.js`): el supervisor agrega, edita y elimina puntos, elige en qué rutas aparecen y fija su posición en el mapa (`js/mapa.js`, tiles de OpenStreetMap sin librerías, requiere conexión) o con el GPS (precisión de 40 m o mejor). Los cambios valen para ese dispositivo; `api/puntos.json` y `api/rutas.json` son la base.
+- **Atención:** `en_proceso` y `resuelto` se guardan aparte del ticket, que no se modifica (RN-07).
+- **Bitácora:** el Panel lista los recorridos de las últimas 24 h con inspector, hora, ruta y turno, forma de validación, fallas y estado de sincronización.
