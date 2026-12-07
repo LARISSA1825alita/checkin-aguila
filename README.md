@@ -62,9 +62,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v2` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v2` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v2` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v3` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v3` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v3` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -206,3 +206,13 @@ La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la c
 **RN-04 — checklist:** tras validar ubicación (GPS o Plan B) cada ítem de `checklistItems` pide `OK` / `Falla` / `No Aplica`. No se cierra el punto si falta alguno.
 
 **RN-07 — timestamps:** `timestampInicio` y `timestampCierre` se toman con `Date.now()` (sin campos editables). El `RegistroRondin` se guarda con `Outbox.encolarRondin()`. Si hay alguna `Falla`, se llama a `Tickets.crearDesdeHallazgo()` (Integrante 5).
+
+## Tickets de mantenimiento (`js/tickets.js`)
+
+**RN-05 — ticket y foto obligatorios:** si el checklist tiene al menos una `Falla`, `rondin.js` llama a `Tickets.crearDesdeHallazgo(registro, itemsConFalla)`. Se abre un formulario que no se puede cerrar y pide:
+
+- prioridad `baja` / `media` / `critica`
+- descripción de la falla
+- 1 fotografía con `Camara.tomarEvidencia()` (pre-permiso y compresión del Integrante 3)
+
+La promesa se resuelve cuando el ticket ya está en `ordenes_mantenimiento`, y solo entonces el rondín avanza al siguiente punto. El ticket nace con `estatusAtencion: 'abierto'` y `estatusSync: 'pendiente'` (`'escalado'` si es crítico).
