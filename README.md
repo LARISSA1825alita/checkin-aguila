@@ -62,9 +62,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v6` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v6` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v6` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v10` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v10` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v10` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -183,7 +183,8 @@ Los puntos de `api/puntos.json` traen `latitudRef`, `longitudRef` y `radioGeocer
 | Condición | Resultado |
 | --- | --- |
 | `precisionMetros <= 40` y distancia > radio | `permitido: false` e indica `metrosFuera` |
-| Dentro del radio, o precisión > 40 m | `permitido: true` y `metodoValidacion: 'gps_geocerca'` |
+| Fuera del radio y precisión > 40 m | `permitido: false` y se pide `codigoZona` (Plan B) |
+| Dentro del radio | `permitido: true` y `metodoValidacion: 'gps_geocerca'` |
 
 La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la calidad es `baja` (> 100 m) o el punto es interior, entra el Plan B (RN-02).
 
@@ -221,7 +222,7 @@ La promesa se resuelve cuando el ticket ya está en `ordenes_mantenimiento`, y s
 
 ## Panel de supervisión (`js/panel.js`)
 
-`Panel.mostrar()` pinta en `#panel-cumplimiento` una tarjeta por turno (`matutino`, `vespertino`, `nocturno`). El turno sale de la ruta de cada registro.
+`Panel.mostrar()` pinta en `#panel-cumplimiento` una tarjeta por cada turno (`matutino`, `vespertino`, `nocturno`) que tenga rutas activas. El turno sale de la ruta de cada registro.
 
 | Indicador | Cálculo |
 | --- | --- |
@@ -239,3 +240,21 @@ Un ticket `critica` se guarda con `estatusSync: 'escalado'` (`Outbox.encolarTick
 - el tablero lo coloca primero, con borde rojo
 
 El aviso depende de la prioridad y no de `estatusSync`, porque `escalado` pasa a `sincronizado` al enviarse y la falla sigue abierta.
+
+## Sesión y roles (`js/sesion.js`)
+
+Se entra con usuario (el `numeroEmpleado`, solo letras y números) y código. `api/inspectores.json` guarda la huella SHA-256 (`crypto.subtle`) y no el código; los códigos se comparten fuera del repositorio. Cada rondín guarda el `idInspector`.
+
+| Rol | Vistas |
+| --- | --- |
+| `seguridad` | Rondín, Tickets, Ajustes |
+| `mantenimiento` | Tickets (puede atenderlos), Rondín, Ajustes |
+| `supervisor` | Panel, Tickets (puede atenderlos), Puntos, Rondín, Ajustes |
+
+El login identifica y organiza, no protege: la app es un sitio estático público y los datos viven en cada dispositivo.
+
+## Puntos de control y atención de tickets
+
+- **Puntos** (`js/ubicaciones.js`): el supervisor fija la posición y el radio de un punto exterior en el mapa (`js/mapa.js`, tiles de OpenStreetMap sin librerías, requiere conexión) o con el GPS (precisión de 40 m o mejor). El ajuste vale para ese dispositivo; el catálogo base es `api/puntos.json`.
+- **Atención:** `en_proceso` y `resuelto` se guardan aparte del ticket, que no se modifica (RN-07).
+- **Bitácora:** el Panel lista los recorridos de las últimas 24 h con inspector, hora, ruta y turno, forma de validación, fallas y estado de sincronización.
