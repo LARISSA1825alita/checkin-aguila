@@ -62,9 +62,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v3` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v3` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v3` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v4` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v4` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v4` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -216,3 +216,5 @@ La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la c
 - 1 fotografía con `Camara.tomarEvidencia()` (pre-permiso y compresión del Integrante 3)
 
 La promesa se resuelve cuando el ticket ya está en `ordenes_mantenimiento`, y solo entonces el rondín avanza al siguiente punto. El ticket nace con `estatusAtencion: 'abierto'` y `estatusSync: 'pendiente'` (`'escalado'` si es crítico).
+
+**Tablero** — `Tickets.mostrarTablero()` pinta `#lista-tickets` uniendo `api/tickets.json` (Network First) con `ordenes_mantenimiento`. Si un folio está en los dos lados, se muestra la copia local. Cada tarjeta enseña prioridad, punto, foto, `estatusAtencion` y si está pendiente de sincronizar. Se repinta al abrir la vista y al recibir `checkin-sincronizado`.
