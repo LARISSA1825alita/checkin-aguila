@@ -189,7 +189,11 @@ function esCritico(ticket) {
 
 /* Catálogo desde la caché del SW; si falla, la copia de IndexedDB. */
 function leerCatalogo(archivo, store) {
-  return descargarJSON(archivo).catch(function () { return DB.listar(store); });
+  return descargarJSON(archivo)
+    .catch(function () { return DB.listar(store); })
+    .then(function (lista) {
+      return store === 'rutas_control' ? Ubicaciones.rutas(lista) : Ubicaciones.puntos(lista);
+    });
 }
 
 /* La descripción la escribe una persona: nunca se mete como HTML. */

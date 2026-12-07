@@ -83,7 +83,11 @@
     <!-- Vista: Puntos de control, solo supervisor (ubicaciones.js) -->
     <section id="vista-puntos" class="vista" data-vista="puntos" hidden>
       <h2>Puntos de control</h2>
-      <p class="muted">Los cambios de ubicación se guardan solo en este dispositivo.</p>
+      <p class="muted">Los cambios se guardan solo en este dispositivo.</p>
+      <div class="card">
+        <button type="button" id="btn-punto-nuevo" class="btn btn--primary">Agregar punto</button>
+        <button type="button" id="btn-puntos-restaurar" class="btn">Restaurar catálogo original</button>
+      </div>
       <div id="lista-ubicaciones"></div>
     </section>
 
@@ -170,6 +174,27 @@
       <button type="button" id="btn-ticket-foto" class="btn">Tomar foto de evidencia</button>
       <p id="ticket-error" class="error" role="alert"></p>
       <button type="submit" id="btn-ticket-guardar" class="btn btn--primary" disabled>Guardar ticket</button>
+    </form>
+  </dialog>
+
+  <!-- Alta y edición de un punto de control (ubicaciones.js) -->
+  <dialog id="dlg-punto" class="dialogo">
+    <h3 id="punto-titulo">Nuevo punto</h3>
+    <form id="form-punto" novalidate>
+      <label for="punto-nombre">Nombre</label>
+      <input type="text" id="punto-nombre" maxlength="60">
+      <label for="punto-codigo">Código de zona (rotulado en el muro)</label>
+      <input type="text" id="punto-codigo" maxlength="24" autocapitalize="characters">
+      <label class="opcion"><input type="checkbox" id="punto-interior"> Interior sin GPS</label>
+      <label for="punto-radio">Radio de la geocerca (metros)</label>
+      <input type="number" id="punto-radio" min="10" max="500" value="50">
+      <label for="punto-checklist">Revisiones (una por línea)</label>
+      <textarea id="punto-checklist" rows="4"></textarea>
+      <p><strong>Rutas donde aparece</strong></p>
+      <div id="punto-rutas"></div>
+      <p id="punto-error" class="error" role="alert"></p>
+      <button type="submit" class="btn btn--primary">Guardar punto</button>
+      <button type="button" id="btn-punto-cancelar" class="btn">Cancelar</button>
     </form>
   </dialog>
 
