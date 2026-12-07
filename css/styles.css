@@ -32,15 +32,21 @@
 
 * { box-sizing: border-box; }
 
-html, body { margin: 0; height: 100%; }
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
 
 body {
+  margin: 0;
+  min-height: 100%;
+  min-height: 100dvh;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--fondo);
   color: var(--texto);
   line-height: 1.45;
   -webkit-tap-highlight-color: transparent;
-  padding-bottom: calc(var(--nav-alto) + env(safe-area-inset-bottom));
+  overflow-x: hidden;
 }
 
 /* ---------- Cabecera ---------- */
@@ -52,11 +58,19 @@ body {
   background: var(--azul);
   color: #fff;
 }
-.marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.marca img { border-radius: 8px; }
-.marca h1 { font-size: 1.1rem; margin: 0; white-space: nowrap; }
+.marca { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.marca img { border-radius: 8px; flex-shrink: 0; }
+.marca h1 {
+  font-size: clamp(1rem, 4.2vw, 1.1rem);
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .chip {
+  flex-shrink: 0;
   font-size: .75rem; font-weight: 600;
   padding: 4px 10px; border-radius: 999px;
   white-space: nowrap;
@@ -66,7 +80,12 @@ body {
 
 
 /* ---------- Contenido ---------- */
-.app-main { padding: 16px; max-width: 720px; margin: 0 auto; }
+.app-main {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 16px calc(var(--nav-alto) + env(safe-area-inset-bottom, 0px) + 28px);
+}
 .vista h2 { margin: 4px 0 16px; font-size: 1.35rem; }
 
 .card {
@@ -82,7 +101,9 @@ body {
 label { display: block; font-weight: 600; margin-bottom: 6px; }
 select, input, textarea {
   width: 100%;
+  max-width: 100%;
   font: inherit;
+  font-size: 16px; /* evita el zoom automático al enfocar en iPhone */
   padding: 12px;
   border-radius: 10px;
   border: 1px solid var(--borde);
@@ -90,6 +111,7 @@ select, input, textarea {
   color: var(--texto);
   margin-bottom: 12px;
 }
+img, video, canvas { max-width: 100%; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center;
@@ -114,8 +136,8 @@ select, input, textarea {
 .lista-puntos { list-style: none; padding: 0; margin: 0 0 16px; }
 
 .punto-item {
-  display: flex; align-items: center; gap: 10px;
-  padding: 12px 14px;
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 8px;
+  padding: 12px 10px;
   margin-bottom: 8px;
   border: 1px solid var(--borde);
   border-radius: var(--radio);
@@ -128,8 +150,15 @@ select, input, textarea {
   background: var(--fondo); color: var(--muted);
   font-size: .85rem; font-weight: 700;
 }
-.punto-item__nombre { flex: 1; font-weight: 600; min-width: 0; }
-.punto-item__estado { font-size: .75rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.punto-item__nombre {
+  flex: 1 1 auto;
+  font-weight: 600;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.punto-item__estado { flex-shrink: 0; margin-left: auto; font-size: .75rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
 
 .punto-item--activo { border-color: var(--azul-2); }
 .punto-item--activo .punto-item__orden { background: var(--azul-2); color: #fff; }
@@ -155,16 +184,23 @@ select, input, textarea {
 }
 .checklist-item:last-child { border-bottom: none; }
 .checklist-item__texto { margin: 0 0 8px; font-weight: 600; }
-.checklist-item__ops { display: flex; flex-wrap: wrap; gap: 8px; }
+.checklist-item__ops {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
 
 .btn-check {
-  min-height: 40px;
-  padding: 8px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 6px;
   border-radius: 8px;
   border: 1px solid var(--borde);
   background: var(--fondo);
   color: var(--texto);
-  font: inherit; font-weight: 600; font-size: .85rem;
+  font: inherit; font-weight: 600; font-size: .8rem;
+  line-height: 1.2;
+  text-align: center;
   cursor: pointer;
 }
 .btn-check.activo { border-color: var(--azul-2); background: var(--azul-2); color: #fff; }
@@ -199,7 +235,7 @@ select, input, textarea {
 .alerta-criticos ul { margin: 0 0 8px; padding-left: 18px; }
 .alerta-criticos a { color: inherit; font-weight: 600; }
 
-.grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.grid-kpi { display: grid; grid-template-columns: 1fr; gap: 12px; }
 .kpi { margin-bottom: 0; }
 .kpi p { margin: 0 0 8px; }
 .kpi .kpi__valor { margin: 0; font-size: 2rem; font-weight: 700; }
@@ -220,7 +256,15 @@ select, input, textarea {
 }
 .app-nav a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 0;
+  padding: 4px;
   color: var(--muted); text-decoration: none; font-size: .72rem; font-weight: 600;
+}
+.app-nav a span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .app-nav svg { width: 24px; height: 24px; fill: currentColor; }
 .app-nav a.activo { color: var(--azul-2); }
@@ -230,9 +274,14 @@ select, input, textarea {
 .dialogo {
   border: none; border-radius: 16px;
   width: min(92vw, 420px);
+  max-height: min(88dvh, 720px);
+  margin: auto;
   padding: 20px;
+  overflow: auto;
   background: var(--superficie); color: var(--texto);
 }
+.dialogo .btn { width: 100%; }
+.dialogo .btn + .btn { margin-top: 8px; margin-left: 0; }
 .dialogo::backdrop { background: rgba(0, 0, 0, .5); }
 .dialogo p { margin: 0 0 16px; }
 .video-evidencia {
@@ -272,8 +321,37 @@ select, input, textarea {
 
 [hidden] { display: none !important; }
 
+/* Teléfonos angostos: el nombre del punto cabe completo y los tres botones no se salen */
+@media (max-width: 359px) {
+  .app-main { padding-left: 12px; padding-right: 12px; }
+  .btn-check { font-size: .72rem; padding: 8px 2px; }
+  .punto-item {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-areas: "orden nombre" "orden estado";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 2px;
+  }
+  .punto-item__orden { grid-area: orden; }
+  .punto-item__nombre {
+    grid-area: nombre;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .punto-item__estado { grid-area: estado; margin-left: 0; }
+}
+
+/* Pantallas con espacio para dos turnos lado a lado */
+@media (min-width: 640px) {
+  .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Pantallas medianas */
 @media (min-width: 768px) {
   .btn { width: auto; }
   .btn + .btn { margin-top: 0; margin-left: 8px; }
+  .dialogo .btn { width: 100%; }
+  .dialogo .btn + .btn { margin-top: 8px; margin-left: 0; }
 }
