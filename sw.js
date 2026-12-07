@@ -8,7 +8,7 @@
 
 importScripts('./js/db-helper.js');
 
-var VERSION = 'v2';
+var VERSION = 'v3';
 var CACHE_SHELL = 'shell-' + VERSION;
 var CACHE_DATOS = 'datos-' + VERSION;   // rutas, puntos, checklists, inspectores
 
