@@ -1,5 +1,5 @@
 [
-  {"idInspector": "I-001", "nombreCompleto": "Inspector de Seguridad Demo", "rol": "seguridad", "numeroEmpleado": "EMP1001", "codigoHash": "8663d613ec4453ff13bad152e3ab2bb53c7cdb1f09e5fa3809cde8c5d60a1cae"},
-  {"idInspector": "I-002", "nombreCompleto": "Técnico de Mantenimiento Demo", "rol": "mantenimiento", "numeroEmpleado": "EMP2001", "codigoHash": "c5466e2e2e3f4e05ba088e51951f737bb37eb634db9cd13a7537828c8dddb04a"},
-  {"idInspector": "I-003", "nombreCompleto": "Supervisor de Operaciones Demo", "rol": "supervisor", "numeroEmpleado": "EMP3001", "codigoHash": "a10d191373453aebb344453468467ec8dddd68268e8a4188b95d5063555e6b06"}
+  {"idInspector": "I-001", "nombreCompleto": "Inspector de Seguridad Demo", "rol": "seguridad", "numeroEmpleado": "EMP1001", "codigoHash": "727880081893b9503b9703bf0e338e7cd3f945ca786f9626b64df5b595d2341a"},
+  {"idInspector": "I-002", "nombreCompleto": "Técnico de Mantenimiento Demo", "rol": "mantenimiento", "numeroEmpleado": "EMP2001", "codigoHash": "6b406cc7670b6b0e9374038123fbb81bc46ed8181d58fb0ba3d011c1ffbd54d0"},
+  {"idInspector": "I-003", "nombreCompleto": "Supervisor de Operaciones Demo", "rol": "supervisor", "numeroEmpleado": "EMP3001", "codigoHash": "d27b54079f85e54208939ae839ca0f63c29e1da1c4bb8e02c4ac825f91b1ae6f"}
 ]
