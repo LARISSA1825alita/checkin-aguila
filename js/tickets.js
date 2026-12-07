@@ -75,6 +75,7 @@ var Tickets = {
           guardado = true;
           terminar();
           toast('Ticket ' + ticket.folioTicket + ' guardado');
+          Tickets.mostrarTablero();
           resolve(ticket);
         }).catch(function (error) {
           // No rechazamos: el formulario sigue abierto para reintentar
@@ -109,8 +110,86 @@ var Tickets = {
     });
   },
 
-  mostrarTablero: function () {} // TODO Integrante 5
+  /* Une los tickets de la API (Network First) con los guardados en el teléfono.
+     Si el folio se repite, gana la copia local. Los más nuevos van primero. */
+  reunir: function () {
+    var deLaApi = descargarJSON('tickets.json').catch(function () { return []; });
+
+    return Promise.all([deLaApi, DB.listar('ordenes_mantenimiento')]).then(function (listas) {
+      var porFolio = {};
+      listas[0].concat(listas[1]).forEach(function (ticket) {
+        porFolio[ticket.folioTicket] = ticket;
+      });
+
+      return Object.keys(porFolio)
+        .map(function (folio) { return porFolio[folio]; })
+        .sort(function (a, b) { return (b.timestampCreacion || 0) - (a.timestampCreacion || 0); });
+    });
+  },
+
+  mostrarTablero: function () {
+    var contenedor = document.getElementById('lista-tickets');
+
+    return Promise.all([Tickets.reunir(), leerCatalogo('puntos.json', 'checklists_zona')])
+      .then(function (datos) {
+        var tickets = datos[0];
+        var nombres = {};
+        datos[1].forEach(function (punto) { nombres[punto.idPunto] = punto.nombrePunto; });
+
+        if (!tickets.length) {
+          contenedor.innerHTML = '<p class="vacio">Sin tickets registrados.</p>';
+          return;
+        }
+        contenedor.innerHTML = tickets.map(function (ticket) {
+          return tarjetaTicket(ticket, nombres[ticket.idPunto] || ticket.idPunto);
+        }).join('');
+      })
+      .catch(function (error) {
+        console.log('[tickets] No se pudo pintar el tablero:', error);
+        contenedor.innerHTML = '<p class="vacio">No se pudieron leer los tickets.</p>';
+      });
+  }
 };
+
+var ETIQUETAS_PRIORIDAD = { baja: 'Baja', media: 'Media', critica: 'Crítica' };
+var ETIQUETAS_ATENCION = { abierto: 'Abierto', en_proceso: 'En proceso', resuelto: 'Resuelto' };
+
+/* Catálogo desde la caché del SW; si falla, la copia de IndexedDB. */
+function leerCatalogo(archivo, store) {
+  return descargarJSON(archivo).catch(function () { return DB.listar(store); });
+}
+
+/* La descripción la escribe una persona: nunca se mete como HTML. */
+function escaparHTML(texto) {
+  return String(texto)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function tarjetaTicket(ticket, nombrePunto) {
+  var foto = ticket.evidenciaFotoBase64
+    ? '<img class="foto-evidencia" src="' + escaparHTML(ticket.evidenciaFotoBase64) +
+      '" alt="Evidencia de ' + escaparHTML(nombrePunto) + '">'
+    : '<p class="muted">Sin foto</p>';
+  var sincronizado = ticket.estatusSync === 'sincronizado'
+    ? '<span class="ticket__sync ok">Sincronizado</span>'
+    : '<span class="ticket__sync ticket__sync--pendiente">Pendiente de sincronizar</span>';
+
+  return '<article class="card ticket">' +
+    '<div class="ticket__cabecera">' +
+    '<span class="etiqueta etiqueta--' + escaparHTML(ticket.prioridad) + '">Prioridad ' +
+    escaparHTML(ETIQUETAS_PRIORIDAD[ticket.prioridad] || ticket.prioridad) + '</span>' +
+    '<span class="etiqueta">' +
+    escaparHTML(ETIQUETAS_ATENCION[ticket.estatusAtencion] || ticket.estatusAtencion) + '</span>' +
+    '</div>' +
+    '<h3>' + escaparHTML(nombrePunto) + '</h3>' +
+    '<p>' + escaparHTML(ticket.descripcionFalla) + '</p>' +
+    foto +
+    '<p class="muted">' + escaparHTML(ticket.folioTicket) + ' · ' + sincronizado + '</p>' +
+    '</article>';
+}
 
 /* El toast queda detrás del diálogo, así que el error se escribe dentro. */
 function mensajeCamara(error) {
@@ -119,3 +198,10 @@ function mensajeCamara(error) {
   }
   return ((error && error.message) || 'No se pudo usar la cámara') + '. La foto es obligatoria.';
 }
+
+// El tablero se repinta al abrir la vista y cuando el SW termina de sincronizar
+document.addEventListener('DOMContentLoaded', function () { Tickets.mostrarTablero(); });
+window.addEventListener('hashchange', function () {
+  if (location.hash === '#tickets') { Tickets.mostrarTablero(); }
+});
+window.addEventListener('checkin-sincronizado', function () { Tickets.mostrarTablero(); });
