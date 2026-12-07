@@ -111,6 +111,7 @@ document.addEventListener('DOMContentLoaded', function () {
         Sesion.aplicar();
         location.hash = Sesion.VISTAS[usuario.rol][0];
         mostrarVista(vistaActual());
+        restaurarRondin();
       })
       .catch(function (error) { aviso.textContent = error.message; });
   });
