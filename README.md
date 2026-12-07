@@ -25,7 +25,10 @@ js/
   geocerca.js       Haversine y validación de geocerca            (I4)
   rondin.js         Flujo del rondín, secuencia y checklist       (I4)
   tickets.js        Tickets automáticos                           (I5)
-  panel.js          Panel de supervisión                          (I5)
+  panel.js          Panel de supervisión y bitácora               (I5)
+  sesion.js         Inicio de sesión y roles                      (I5)
+  ubicaciones.js    Puntos de control del supervisor              (I5)
+  mapa.js           Selector de ubicación en el mapa              (I5)
 ```
 
 ## Equipo
@@ -62,9 +65,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v10` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v10` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v10` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v11` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v11` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v11` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -127,7 +130,7 @@ Base de datos `checkin_aguila`, versión 1. Los stores se crean en `onupgradenee
 
 Al abrir la app, `cargarCatalogos()` descarga rutas y puntos con `Promise.all()` y los guarda en IndexedDB.
 
-`Outbox.encolarRondin` y `Outbox.encolarTicket` programan el envío llamando a `Sync.programar()` cuando la página ya cargó `sync-helper.js`. `Outbox.pendientes()` devuelve los tickets `escalado` antes que los `pendiente`. `Outbox.marcarSincronizado` es la única vía para pasar a `sincronizado`; si el registro ya lo está, resuelve sin volver a escribir. `DB.actualizar` sigue rechazando cualquier otra modificación (RN-07).
+`Outbox.encolarRondin` y `Outbox.encolarTicket` programan el envío llamando a `Sync.programar()` cuando la página ya cargó `sync-helper.js`. `Outbox.pendientes()` devuelve los tickets `escalado` antes que los `pendiente`. `Outbox.marcarSincronizado` es la única vía para pasar a `sincronizado`; si el registro ya lo está, resuelve sin volver a escribir. `DB.actualizar` y `DB.eliminar` rechazan cualquier otro cambio (RN-07).
 
 ## Background Sync (`sw.js` + `js/sync-helper.js`)
 
@@ -141,7 +144,7 @@ Al guardar un rondín o un ticket, `Outbox.encolarRondin` / `Outbox.encolarTicke
 El service worker (`importScripts` de `db-helper.js`):
 
 1. Lee `Outbox.pendientes()` (rondines `pendiente` y tickets `pendiente` o `escalado`; los críticos van primero).
-2. Hace `POST ./api/sincronizar` con el lote. No hay backend: GitHub Pages responde 404 o 405 y el servidor local responde 501. Cualquier respuesta HTTP confirma que hay red. Si no hay red, `fetch` rechaza y el Background Sync reintenta.
+2. Hace `POST ./api/sincronizar` con el lote. No hay backend: GitHub Pages responde 404 o 405 y el servidor local responde 501. Esas respuestas confirman que hay red; otro error 5xx se reintenta. Si no hay red, `fetch` rechaza y el Background Sync reintenta.
 3. Marca cada registro con `Outbox.marcarSincronizado`. Si ya estaba sincronizado, la llamada resuelve y el lote sigue.
 4. Avisa a las ventanas abiertas con `postMessage`.
 
@@ -193,7 +196,7 @@ La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la c
 | Condición | Acción |
 | --- | --- |
 | `esInteriorSinGPS: true` | No se exige GPS; se pide `codigoZona` |
-| Error GPS `TIMEOUT` | Se pide `codigoZona` |
+| Error GPS `TIMEOUT`, `POSITION_UNAVAILABLE` o `NO_GPS` | Se pide `codigoZona` |
 | `precisionMetros > 100` | Se pide `codigoZona` |
 
 - `Geocerca.requierePlanB(punto, posicion, errorGps)` decide si aplica.
@@ -222,7 +225,7 @@ La promesa se resuelve cuando el ticket ya está en `ordenes_mantenimiento`, y s
 
 ## Panel de supervisión (`js/panel.js`)
 
-`Panel.mostrar()` pinta en `#panel-cumplimiento` una tarjeta por cada turno (`matutino`, `vespertino`, `nocturno`) que tenga rutas activas. El turno sale de la ruta de cada registro.
+`Panel.mostrar()` pinta en `#panel-cumplimiento` una tarjeta por turno (`matutino`, `vespertino`, `nocturno`). El turno sale de la ruta de cada registro.
 
 | Indicador | Cálculo |
 | --- | --- |
