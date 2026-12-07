@@ -62,9 +62,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v5` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v5` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v5` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v6` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v6` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v6` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -230,3 +230,12 @@ La promesa se resuelve cuando el ticket ya está en `ordenes_mantenimiento`, y s
 | Tickets críticos | tickets `critica` originados en rondines del turno |
 
 Se cuentan las últimas 24 horas (así el turno nocturno no se parte a medianoche) y cada punto una sola vez por ruta. Sin backend, los datos son los registrados en el mismo dispositivo.
+
+## Escalamiento de incidencias críticas
+
+Un ticket `critica` se guarda con `estatusSync: 'escalado'` (`Outbox.encolarTicket`) y se envía antes que los demás. Mientras `estatusAtencion` no sea `resuelto`:
+
+- el panel muestra un aviso arriba con el punto y la descripción
+- el tablero lo coloca primero, con borde rojo
+
+El aviso depende de la prioridad y no de `estatusSync`, porque `escalado` pasa a `sincronizado` al enviarse y la falla sigue abierta.
