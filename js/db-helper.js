@@ -125,8 +125,14 @@ var DB = {
     });
   },
 
+  // RN-07: lo sincronizado tampoco se puede borrar
   eliminar: function (store, clave) {
-    return DB.transaccion(store, 'readwrite', function (s) { return s.delete(clave); });
+    return DB.obtener(store, clave).then(function (guardado) {
+      if (guardado && guardado.estatusSync === 'sincronizado') {
+        return Promise.reject(new Error('RN-07: el registro ' + clave + ' ya está sincronizado y no se puede borrar'));
+      }
+      return DB.transaccion(store, 'readwrite', function (s) { return s.delete(clave); });
+    });
   }
 };
 
