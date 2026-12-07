@@ -210,6 +210,17 @@ select, input, textarea {
   background: #000;
   object-fit: cover;
 }
+.foto-evidencia {
+  display: block;
+  width: 100%;
+  max-height: 30vh;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+.error { color: var(--falla); font-weight: 600; }
+.error:empty { display: none; }
+.error:empty + .btn { margin-top: 8px; }
 .pasos-ios { padding-left: 20px; }
 .pasos-ios li { margin-bottom: 8px; }
 .ico-inline { width: 18px; height: 18px; vertical-align: -3px; fill: #007aff; }

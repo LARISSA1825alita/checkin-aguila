@@ -112,6 +112,27 @@
     <form method="dialog"><button class="btn btn--primary">Entendido</button></form>
   </dialog>
 
+  <!-- Ticket obligatorio ante una 'Falla' (RN-05, tickets.js) -->
+  <dialog id="dlg-ticket" class="dialogo">
+    <h3>Ticket de mantenimiento</h3>
+    <p id="ticket-hallazgo" class="muted"></p>
+    <form id="form-ticket">
+      <label for="ticket-prioridad">Prioridad</label>
+      <select id="ticket-prioridad" required>
+        <option value="">Selecciona la prioridad</option>
+        <option value="baja">Baja</option>
+        <option value="media">Media</option>
+        <option value="critica">Crítica</option>
+      </select>
+      <label for="ticket-descripcion">Descripción de la falla</label>
+      <textarea id="ticket-descripcion" rows="3" maxlength="500" required></textarea>
+      <img id="ticket-foto" class="foto-evidencia" alt="Foto de evidencia capturada" hidden>
+      <button type="button" id="btn-ticket-foto" class="btn">Tomar foto de evidencia</button>
+      <p id="ticket-error" class="error" role="alert"></p>
+      <button type="submit" id="btn-ticket-guardar" class="btn btn--primary" disabled>Guardar ticket</button>
+    </form>
+  </dialog>
+
   <!-- Pre-permiso de ubicación: el GPS no se pide hasta pulsar Continuar -->
   <dialog id="dlg-geo" class="dialogo">
     <h3>Ubicación de este punto</h3>
