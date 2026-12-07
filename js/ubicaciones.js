@@ -6,6 +6,9 @@
    cambios se guardan aparte, en este dispositivo, y se ponen encima.
    (En IndexedDB se perderían al recargar los catálogos.)
    ========================================================= */
+var ICONO_EDITAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
+var ICONO_ELIMINAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
+
 var Ubicaciones = {
   CLAVE: 'checkin_ubicaciones',   // cambios por punto
   CLAVE_RUTAS: 'checkin_rutas',   // lista de puntos por ruta
@@ -64,7 +67,13 @@ var Ubicaciones = {
           .filter(function (ruta) { return ruta.puntosOrdenados.indexOf(punto.idPunto) !== -1; })
           .map(function (ruta) { return ruta.nombreRuta; });
         var html = '<article class="card" data-punto="' + escaparHTML(punto.idPunto) + '">' +
+          '<div class="punto-card__cabecera">' +
           '<h3>' + escaparHTML(punto.nombrePunto) + '</h3>' +
+          '<button type="button" class="btn-icono" data-accion="editar" title="Editar" aria-label="Editar ' +
+          escaparHTML(punto.nombrePunto) + '">' + ICONO_EDITAR + '</button>' +
+          '<button type="button" class="btn-icono btn-icono--peligro" data-accion="eliminar" title="Eliminar" aria-label="Eliminar ' +
+          escaparHTML(punto.nombrePunto) + '">' + ICONO_ELIMINAR + '</button>' +
+          '</div>' +
           '<p class="muted">Código de zona: <strong>' + escaparHTML(punto.codigoZona) + '</strong></p>' +
           '<p class="muted">Rutas: ' + escaparHTML(enRutas.join(', ') || 'ninguna') + '</p>';
 
@@ -76,10 +85,7 @@ var Ubicaciones = {
             '<button type="button" class="btn btn--primary" data-accion="mapa">Elegir en el mapa</button>' +
             '<button type="button" class="btn" data-accion="aqui">Usar mi ubicación actual</button>';
         }
-        return html +
-          '<button type="button" class="btn" data-accion="editar">Editar</button>' +
-          '<button type="button" class="btn" data-accion="eliminar">Eliminar</button>' +
-          '</article>';
+        return html + '</article>';
       }).join('');
     });
   },
