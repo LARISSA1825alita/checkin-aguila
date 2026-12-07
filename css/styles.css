@@ -171,6 +171,20 @@ select, input, textarea {
 .btn-check.activo.btn-check--ok { border-color: var(--ok); background: var(--ok); }
 .btn-check.activo.btn-check--falla { border-color: var(--falla); background: var(--falla); }
 
+.ticket__cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.ticket p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.ticket p:last-child { margin-bottom: 0; }
+.ticket__sync { font-weight: 600; }
+.ticket__sync--pendiente { color: var(--aviso); }
+.etiqueta {
+  font-size: .75rem; font-weight: 600;
+  padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--borde);
+}
+.etiqueta--baja { border-color: var(--ok); color: var(--ok); }
+.etiqueta--media { border-color: var(--aviso); color: var(--aviso); }
+.etiqueta--critica { border-color: var(--falla); background: var(--falla); color: #fff; }
+
 .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 
 
