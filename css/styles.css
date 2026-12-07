@@ -185,6 +185,20 @@ select, input, textarea {
 .etiqueta--media { border-color: var(--aviso); color: var(--aviso); }
 .etiqueta--critica { border-color: var(--falla); background: var(--falla); color: #fff; }
 
+.ticket--critico { border: 2px solid var(--falla); }
+.ticket p.ticket__alerta { color: var(--falla); font-weight: 700; }
+.alerta-criticos {
+  grid-column: 1 / -1;
+  padding: 16px;
+  border: 2px solid var(--falla);
+  border-radius: var(--radio);
+  background: rgba(198, 40, 40, .1);
+  overflow-wrap: anywhere;
+}
+.alerta-criticos h3 { margin: 0 0 8px; color: var(--falla); font-size: 1.05rem; }
+.alerta-criticos ul { margin: 0 0 8px; padding-left: 18px; }
+.alerta-criticos a { color: inherit; font-weight: 600; }
+
 .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .kpi { margin-bottom: 0; }
 .kpi p { margin: 0 0 8px; }

@@ -110,8 +110,15 @@ var Tickets = {
     });
   },
 
+  /* Críticos sin resolver. Se mira la prioridad y no estatusSync, porque
+     'escalado' pasa a 'sincronizado' al enviarse y la incidencia sigue abierta. */
+  criticosAbiertos: function (tickets) {
+    return tickets.filter(esCritico);
+  },
+
   /* Une los tickets de la API (Network First) con los guardados en el teléfono.
-     Si el folio se repite, gana la copia local. Los más nuevos van primero. */
+     Si el folio se repite, gana la copia local.
+     Los críticos sin resolver van arriba y, después, los más nuevos. */
   reunir: function () {
     var deLaApi = descargarJSON('tickets.json').catch(function () { return []; });
 
@@ -123,7 +130,10 @@ var Tickets = {
 
       return Object.keys(porFolio)
         .map(function (folio) { return porFolio[folio]; })
-        .sort(function (a, b) { return (b.timestampCreacion || 0) - (a.timestampCreacion || 0); });
+        .sort(function (a, b) {
+          return (esCritico(b) - esCritico(a)) ||
+            (b.timestampCreacion || 0) - (a.timestampCreacion || 0);
+        });
     });
   },
 
@@ -154,6 +164,10 @@ var Tickets = {
 var ETIQUETAS_PRIORIDAD = { baja: 'Baja', media: 'Media', critica: 'Crítica' };
 var ETIQUETAS_ATENCION = { abierto: 'Abierto', en_proceso: 'En proceso', resuelto: 'Resuelto' };
 
+function esCritico(ticket) {
+  return ticket.prioridad === 'critica' && ticket.estatusAtencion !== 'resuelto';
+}
+
 /* Catálogo desde la caché del SW; si falla, la copia de IndexedDB. */
 function leerCatalogo(archivo, store) {
   return descargarJSON(archivo).catch(function () { return DB.listar(store); });
@@ -177,7 +191,10 @@ function tarjetaTicket(ticket, nombrePunto) {
     ? '<span class="ticket__sync ok">Sincronizado</span>'
     : '<span class="ticket__sync ticket__sync--pendiente">Pendiente de sincronizar</span>';
 
-  return '<article class="card ticket">' +
+  var critico = esCritico(ticket);
+
+  return '<article class="card ticket' + (critico ? ' ticket--critico' : '') + '">' +
+    (critico ? '<p class="ticket__alerta">⚠ Incidencia crítica escalada</p>' : '') +
     '<div class="ticket__cabecera">' +
     '<span class="etiqueta etiqueta--' + escaparHTML(ticket.prioridad) + '">Prioridad ' +
     escaparHTML(ETIQUETAS_PRIORIDAD[ticket.prioridad] || ticket.prioridad) + '</span>' +

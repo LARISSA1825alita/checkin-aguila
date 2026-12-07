@@ -55,10 +55,12 @@ var Panel = {
     return Promise.all([
       leerCatalogo('rutas.json', 'rutas_control'),
       DB.listar('outbox_rondines'),
-      Tickets.reunir()
+      Tickets.reunir(),
+      leerCatalogo('puntos.json', 'checklists_zona')
     ]).then(function (datos) {
       var ahora = Date.now();
-      contenedor.innerHTML = Panel.TURNOS.map(function (turno) {
+      contenedor.innerHTML = avisoCriticos(Tickets.criticosAbiertos(datos[2]), datos[3]) +
+        Panel.TURNOS.map(function (turno) {
         return tarjetaTurno(Panel.calcular(turno, datos[0], datos[1], datos[2], ahora));
       }).join('') +
         '<p class="muted panel-nota">Últimas 24 horas, según lo registrado en este dispositivo.</p>';
@@ -89,6 +91,25 @@ function tarjetaTurno(kpi) {
     (motivos ? '<ul class="kpi__motivos muted">' + motivos + '</ul>' : '') +
     '<p>Tickets críticos: <strong>' + kpi.criticos + '</strong></p>' +
     '</article>';
+}
+
+/* Aviso arriba del panel. No tiene límite de 24 h: se queda hasta resolverse. */
+function avisoCriticos(criticos, puntos) {
+  if (!criticos.length) { return ''; }
+
+  var nombres = {};
+  puntos.forEach(function (punto) { nombres[punto.idPunto] = punto.nombrePunto; });
+
+  var lista = criticos.map(function (ticket) {
+    return '<li><strong>' + escaparHTML(nombres[ticket.idPunto] || ticket.idPunto) + ':</strong> ' +
+      escaparHTML(ticket.descripcionFalla) + '</li>';
+  }).join('');
+
+  return '<div class="alerta-criticos" role="alert">' +
+    '<h3>⚠ Incidencias críticas escaladas: ' + criticos.length + '</h3>' +
+    '<ul>' + lista + '</ul>' +
+    '<a href="#tickets">Ver en el tablero de tickets</a>' +
+    '</div>';
 }
 
 // El panel se recalcula al abrir la vista y cuando el SW termina de sincronizar
