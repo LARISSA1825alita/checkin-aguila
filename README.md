@@ -65,9 +65,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v11` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v11` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v11` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v12` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v12` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v12` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -258,6 +258,6 @@ El login identifica y organiza, no protege: la app es un sitio estático públic
 
 ## Puntos de control y atención de tickets
 
-- **Puntos** (`js/ubicaciones.js`): el supervisor fija la posición y el radio de un punto exterior en el mapa (`js/mapa.js`, tiles de OpenStreetMap sin librerías, requiere conexión) o con el GPS (precisión de 40 m o mejor). El ajuste vale para ese dispositivo; el catálogo base es `api/puntos.json`.
+- **Puntos** (`js/ubicaciones.js`): el supervisor agrega, edita y elimina puntos, elige en qué rutas aparecen y fija su posición en el mapa (`js/mapa.js`, tiles de OpenStreetMap sin librerías, requiere conexión) o con el GPS (precisión de 40 m o mejor). Los cambios valen para ese dispositivo; `api/puntos.json` y `api/rutas.json` son la base.
 - **Atención:** `en_proceso` y `resuelto` se guardan aparte del ticket, que no se modifica (RN-07).
 - **Bitácora:** el Panel lista los recorridos de las últimas 24 h con inspector, hora, ruta y turno, forma de validación, fallas y estado de sincronización.
