@@ -62,9 +62,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v4` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v4` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v4` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v5` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v5` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v5` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -218,3 +218,15 @@ La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la c
 La promesa se resuelve cuando el ticket ya está en `ordenes_mantenimiento`, y solo entonces el rondín avanza al siguiente punto. El ticket nace con `estatusAtencion: 'abierto'` y `estatusSync: 'pendiente'` (`'escalado'` si es crítico).
 
 **Tablero** — `Tickets.mostrarTablero()` pinta `#lista-tickets` uniendo `api/tickets.json` (Network First) con `ordenes_mantenimiento`. Si un folio está en los dos lados, se muestra la copia local. Cada tarjeta enseña prioridad, punto, foto, `estatusAtencion` y si está pendiente de sincronizar. Se repinta al abrir la vista y al recibir `checkin-sincronizado`.
+
+## Panel de supervisión (`js/panel.js`)
+
+`Panel.mostrar()` pinta en `#panel-cumplimiento` una tarjeta por turno (`matutino`, `vespertino`, `nocturno`). El turno sale de la ruta de cada registro.
+
+| Indicador | Cálculo |
+| --- | --- |
+| % de puntos visitados | puntos visitados / puntos de las rutas activas del turno |
+| Omitidos con justificación | puntos cuyo último registro es una omisión, con su motivo |
+| Tickets críticos | tickets `critica` originados en rondines del turno |
+
+Se cuentan las últimas 24 horas (así el turno nocturno no se parte a medianoche) y cada punto una sola vez por ruta. Sin backend, los datos son los registrados en el mismo dispositivo.

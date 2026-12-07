@@ -1,7 +1,99 @@
 /* =========================================================
    panel.js – Panel de supervisión (Integrante 5)
    Cumplimiento por turno: % de puntos visitados, omitidos y tickets críticos.
+   Se calcula con las últimas 24 h, para que el turno nocturno
+   no se parta al cambiar de día.
    ========================================================= */
 var Panel = {
-  mostrar: function () {} // TODO Integrante 5
+  TURNOS: ['matutino', 'vespertino', 'nocturno'],
+  VENTANA_MS: 24 * 60 * 60 * 1000,
+
+  /* Un punto cuenta una sola vez por ruta: si el rondín se repite,
+     vale el registro más reciente (visitado u omitido). */
+  calcular: function (turno, rutas, registros, tickets, ahora) {
+    var delTurno = rutas.filter(function (ruta) {
+      return ruta.turno === turno && ruta.activa !== false;
+    });
+    var esperados = {};
+    delTurno.forEach(function (ruta) {
+      ruta.puntosOrdenados.forEach(function (idPunto) {
+        esperados[ruta.idRuta + '|' + idPunto] = true;
+      });
+    });
+
+    var ultimos = {};
+    var folios = {};
+    registros.forEach(function (registro) {
+      var clave = registro.idRuta + '|' + registro.idPunto;
+      if (!esperados[clave] || ahora - registro.timestampCierre > Panel.VENTANA_MS) { return; }
+      folios[registro.folioRondin] = true;
+      if (!ultimos[clave] || registro.timestampCierre > ultimos[clave].timestampCierre) {
+        ultimos[clave] = registro;
+      }
+    });
+
+    var atendidos = Object.keys(ultimos).map(function (clave) { return ultimos[clave]; });
+    var omitidos = atendidos.filter(function (registro) { return registro.omitido; });
+    var visitados = atendidos.length - omitidos.length;
+    var total = Object.keys(esperados).length;
+
+    return {
+      turno: turno,
+      total: total,
+      visitados: visitados,
+      porcentaje: total ? Math.round(visitados * 100 / total) : 0,
+      omitidos: omitidos,
+      criticos: tickets.filter(function (ticket) {
+        return ticket.prioridad === 'critica' && folios[ticket.folioRondinOrigen];
+      }).length
+    };
+  },
+
+  mostrar: function () {
+    var contenedor = document.getElementById('panel-cumplimiento');
+
+    return Promise.all([
+      leerCatalogo('rutas.json', 'rutas_control'),
+      DB.listar('outbox_rondines'),
+      Tickets.reunir()
+    ]).then(function (datos) {
+      var ahora = Date.now();
+      contenedor.innerHTML = Panel.TURNOS.map(function (turno) {
+        return tarjetaTurno(Panel.calcular(turno, datos[0], datos[1], datos[2], ahora));
+      }).join('') +
+        '<p class="muted panel-nota">Últimas 24 horas, según lo registrado en este dispositivo.</p>';
+    }).catch(function (error) {
+      console.log('[panel] No se pudo calcular el cumplimiento:', error);
+      contenedor.innerHTML = '<p class="vacio">No se pudo calcular el cumplimiento.</p>';
+    });
+  }
 };
+
+function tarjetaTurno(kpi) {
+  var titulo = '<h3>' + kpi.turno.charAt(0).toUpperCase() + kpi.turno.slice(1) + '</h3>';
+
+  if (!kpi.total) {
+    return '<article class="card kpi">' + titulo + '<p class="muted">Sin rutas asignadas</p></article>';
+  }
+
+  var motivos = kpi.omitidos.map(function (registro) {
+    return '<li>' + escaparHTML(registro.nombrePunto) + ': ' +
+      escaparHTML(registro.justificacionOmitir) + '</li>';
+  }).join('');
+
+  return '<article class="card kpi">' + titulo +
+    '<p class="kpi__valor">' + kpi.porcentaje + '%</p>' +
+    '<p class="muted">' + kpi.visitados + ' de ' + kpi.total + ' puntos visitados</p>' +
+    '<progress max="100" value="' + kpi.porcentaje + '">' + kpi.porcentaje + '%</progress>' +
+    '<p>Omitidos con justificación: <strong>' + kpi.omitidos.length + '</strong></p>' +
+    (motivos ? '<ul class="kpi__motivos muted">' + motivos + '</ul>' : '') +
+    '<p>Tickets críticos: <strong>' + kpi.criticos + '</strong></p>' +
+    '</article>';
+}
+
+// El panel se recalcula al abrir la vista y cuando el SW termina de sincronizar
+document.addEventListener('DOMContentLoaded', function () { Panel.mostrar(); });
+window.addEventListener('hashchange', function () {
+  if (location.hash === '#panel') { Panel.mostrar(); }
+});
+window.addEventListener('checkin-sincronizado', function () { Panel.mostrar(); });
