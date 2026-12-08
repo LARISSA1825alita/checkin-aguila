@@ -24,31 +24,22 @@ function mostrarVista(nombre) {
   document.querySelectorAll('.app-nav a').forEach(function (enlace) {
     enlace.classList.toggle('activo', enlace.dataset.ir === nombre);
   });
-  window.scrollTo(0, 0); // cada vista empieza desde arriba
 }
 
 function vistaActual() {
   return location.hash.replace('#', '') || 'rondin';
 }
 
-// Indicador flotante de conexión
-function pintarEstadoRed(hayRed) {
-  var indicador = document.getElementById('estado-red');
-  indicador.className = 'red ' + (hayRed ? 'red--online' : 'red--offline');
-  indicador.querySelector('.red__texto').textContent = hayRed ? 'En línea' : 'Sin conexión';
-}
-
-/* navigator.onLine solo dice si hay una red conectada (puede no tener internet),
-   así que además se pide algo al servidor. HEAD no pasa por la caché del SW. */
-function comprobarRed() {
-  if (!navigator.onLine) {
-    pintarEstadoRed(false);
-    return Promise.resolve();
+// Chip verde/ámbar de la cabecera
+function pintarEstadoRed() {
+  var chip = document.getElementById('estado-red');
+  if (navigator.onLine) {
+    chip.textContent = 'En línea';
+    chip.className = 'chip chip--online';
+  } else {
+    chip.textContent = 'Sin conexión';
+    chip.className = 'chip chip--offline';
   }
-  var limite = new Promise(function (resolve, reject) { setTimeout(reject, 5000); });
-  return Promise.race([fetch('./manifest.json', { method: 'HEAD', cache: 'no-store' }), limite])
-    .then(function () { pintarEstadoRed(true); })
-    .catch(function () { pintarEstadoRed(false); });
 }
 
 // Registro del SW con ruta relativa (funciona en GitHub Pages /<repo>/)
@@ -63,17 +54,11 @@ function registrarSW() {
 }
 
 window.addEventListener('hashchange', function () { mostrarVista(vistaActual()); });
-window.addEventListener('online', comprobarRed);
-window.addEventListener('offline', comprobarRed);
-document.addEventListener('visibilitychange', function () {
-  if (!document.hidden) { comprobarRed(); }
-});
-setInterval(function () {
-  if (!document.hidden) { comprobarRed(); }
-}, 15000);
+window.addEventListener('online', pintarEstadoRed);
+window.addEventListener('offline', pintarEstadoRed);
 
 document.addEventListener('DOMContentLoaded', function () {
   mostrarVista(vistaActual());
-  comprobarRed();
+  pintarEstadoRed();
   registrarSW();
 });

@@ -49,31 +49,34 @@ body {
   overflow-x: hidden;
 }
 
-/* ---------- Estado de la conexión (flotante) ---------- */
-.red {
-  position: fixed; z-index: 15;
-  top: calc(14px + env(safe-area-inset-top, 0px));
-  right: calc(10px + env(safe-area-inset-right, 0px));
-  display: flex; align-items: center; gap: 7px;
-  padding: 5px 11px;
-  border: 1px solid var(--borde); border-radius: 999px;
-  background: var(--superficie); box-shadow: var(--sombra);
-  font-size: .72rem; font-weight: 600; white-space: nowrap;
-  pointer-events: none; /* no estorba: los toques pasan a lo de abajo */
+/* ---------- Cabecera ---------- */
+.app-header {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: var(--azul);
+  color: #fff;
 }
-.red__punto { position: relative; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.red__punto::after {
-  content: ""; position: absolute; inset: 0; border-radius: 50%;
-  background: currentColor;
-  animation: onda 1.8s ease-out infinite;
+.marca { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.marca img { border-radius: 8px; flex-shrink: 0; }
+.marca h1 {
+  font-size: clamp(1rem, 4.2vw, 1.1rem);
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.red--online .red__punto { color: #22a35a; }
-.red--offline .red__punto { color: var(--ambar); }
-@keyframes onda {
-  0%   { transform: scale(1); opacity: .6; }
-  100% { transform: scale(3); opacity: 0; }
+
+.chip {
+  flex-shrink: 0;
+  font-size: .75rem; font-weight: 600;
+  padding: 4px 10px; border-radius: 999px;
+  white-space: nowrap;
 }
-@media (prefers-reduced-motion: reduce) { .red__punto::after { animation: none; opacity: 0; } }
+.chip--online  { background: #1f8a4c; color: #fff; }
+.chip--offline { background: var(--ambar); color: var(--azul); }
 
 
 /* ---------- Contenido ---------- */
@@ -81,14 +84,9 @@ body {
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: calc(6px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px))
-    calc(var(--nav-alto) + env(safe-area-inset-bottom, 0px) + 28px) calc(16px + env(safe-area-inset-left, 0px));
+  padding: 16px 16px calc(var(--nav-alto) + env(safe-area-inset-bottom, 0px) + 28px);
 }
 .vista h2 { margin: 4px 0 16px; font-size: 1.35rem; }
-.vista > h2:first-child {
-  display: flex; align-items: center;
-  min-height: 34px; padding-right: 122px; line-height: 1.2;
-}
 
 .card {
   background: var(--superficie);
@@ -247,14 +245,12 @@ img, video, canvas { max-width: 100%; }
 
 
 
-.card .btn + .btn { margin-top: 8px; }
-
 /* ---------- Navegación inferior ---------- */
 .app-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  display: grid; grid-template-columns: repeat(4, 1fr);
   height: calc(var(--nav-alto) + env(safe-area-inset-bottom));
-  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding-bottom: env(safe-area-inset-bottom);
   background: var(--superficie);
   border-top: 1px solid var(--borde);
 }
@@ -315,13 +311,12 @@ img, video, canvas { max-width: 100%; }
 /* ---------- Toast ---------- */
 .toast {
   position: fixed; left: 16px; right: 16px;
-  top: calc(46px + env(safe-area-inset-top, 0px));
+  bottom: calc(var(--nav-alto) + env(safe-area-inset-bottom) + 12px);
   max-width: 480px; margin: 0 auto;
   padding: 12px 16px; border-radius: 10px;
   background: var(--azul); color: #fff; text-align: center;
   box-shadow: 0 4px 12px rgba(0, 0, 0, .25);
   z-index: 20;
-  pointer-events: none;
 }
 
 [hidden] { display: none !important; }
@@ -354,7 +349,7 @@ img, video, canvas { max-width: 100%; }
 }
 
 /* Pantallas medianas */
-@media (min-width: 768px) and (min-height: 500px) {
+@media (min-width: 768px) {
   .btn { width: auto; }
   .btn + .btn { margin-top: 0; margin-left: 8px; }
   .dialogo .btn { width: 100%; }

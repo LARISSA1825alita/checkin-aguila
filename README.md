@@ -62,9 +62,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v16` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v16` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v16` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v17` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v17` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v17` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -101,7 +101,7 @@ Abrir `http://localhost:8765` (el Service Worker funciona en `localhost` sin HTT
 
 ## IndexedDB y patrón Outbox (`js/db-helper.js`)
 
-Base de datos `checkin_aguila`, versión 3. Los stores se crean en `onupgradeneeded`.
+Base de datos `checkin_aguila`, versión 1. Los stores se crean en `onupgradeneeded`.
 
 | Object Store | Clave (`keyPath`) | Índice | Qué guarda |
 | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ Base de datos `checkin_aguila`, versión 3. Los stores se crean en `onupgradenee
 
 Al abrir la app, `cargarCatalogos()` descarga rutas y puntos con `Promise.all()` y los guarda en IndexedDB.
 
-`Outbox.encolarRondin` y `Outbox.encolarTicket` programan el envío llamando a `Sync.programar()` cuando la página ya cargó `sync-helper.js`. `Outbox.pendientes()` devuelve los tickets `escalado` antes que los `pendiente`. `Outbox.marcarSincronizado` es la única vía para pasar a `sincronizado`; si el registro ya lo está, resuelve sin volver a escribir. `DB.actualizar` y `DB.eliminar` rechazan cualquier otro cambio (RN-07).
+`Outbox.encolarRondin` y `Outbox.encolarTicket` programan el envío llamando a `Sync.programar()` cuando la página ya cargó `sync-helper.js`. `Outbox.pendientes()` devuelve los tickets `escalado` antes que los `pendiente`. `Outbox.marcarSincronizado` es la única vía para pasar a `sincronizado`; si el registro ya lo está, resuelve sin volver a escribir. `DB.actualizar` sigue rechazando cualquier otra modificación (RN-07).
 
 ## Background Sync (`sw.js` + `js/sync-helper.js`)
 
@@ -141,7 +141,7 @@ Al guardar un rondín o un ticket, `Outbox.encolarRondin` / `Outbox.encolarTicke
 El service worker (`importScripts` de `db-helper.js`):
 
 1. Lee `Outbox.pendientes()` (rondines `pendiente` y tickets `pendiente` o `escalado`; los críticos van primero).
-2. Hace `POST ./api/sincronizar` con el lote. No hay backend: GitHub Pages responde 404 o 405 y el servidor local responde 501. Esas respuestas confirman que hay red; otro error 5xx se reintenta. Si no hay red, `fetch` rechaza y el Background Sync reintenta.
+2. Hace `POST ./api/sincronizar` con el lote. No hay backend: GitHub Pages responde 404 o 405 y el servidor local responde 501. Cualquier respuesta HTTP confirma que hay red. Si no hay red, `fetch` rechaza y el Background Sync reintenta.
 3. Marca cada registro con `Outbox.marcarSincronizado`. Si ya estaba sincronizado, la llamada resuelve y el lote sigue.
 4. Avisa a las ventanas abiertas con `postMessage`.
 
@@ -183,8 +183,7 @@ Los puntos de `api/puntos.json` traen `latitudRef`, `longitudRef` y `radioGeocer
 | Condición | Resultado |
 | --- | --- |
 | `precisionMetros <= 40` y distancia > radio | `permitido: false` e indica `metrosFuera` |
-| Fuera del radio y precisión > 40 m | `permitido: false` y se pide `codigoZona` (Plan B) |
-| Dentro del radio | `permitido: true` y `metodoValidacion: 'gps_geocerca'` |
+| Dentro del radio, o precisión > 40 m | `permitido: true` y `metodoValidacion: 'gps_geocerca'` |
 
 La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la calidad es `baja` (> 100 m) o el punto es interior, entra el Plan B (RN-02).
 
@@ -193,7 +192,7 @@ La precisión la clasifica antes `Geo.obtenerPosicion()` (Integrante 3). Si la c
 | Condición | Acción |
 | --- | --- |
 | `esInteriorSinGPS: true` | No se exige GPS; se pide `codigoZona` |
-| Error GPS `TIMEOUT`, `POSITION_UNAVAILABLE` o `NO_GPS` | Se pide `codigoZona` |
+| Error GPS `TIMEOUT` | Se pide `codigoZona` |
 | `precisionMetros > 100` | Se pide `codigoZona` |
 
 - `Geocerca.requierePlanB(punto, posicion, errorGps)` decide si aplica.
@@ -240,7 +239,3 @@ Un ticket `critica` se guarda con `estatusSync: 'escalado'` (`Outbox.encolarTick
 - el tablero lo coloca primero, con borde rojo
 
 El aviso depende de la prioridad y no de `estatusSync`, porque `escalado` pasa a `sincronizado` al enviarse y la falla sigue abierta.
-
-## Inspector del rondín
-
-Antes de iniciar se elige el inspector (`api/inspectores.json`, en Cache API). Su `idInspector` queda en cada `RegistroRondin`.

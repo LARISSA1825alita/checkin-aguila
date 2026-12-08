@@ -4,6 +4,8 @@
    El tablero lee ./api/tickets.json (el SW usa Network First).
    ========================================================= */
 var Tickets = {
+  PRIORIDADES: ['baja', 'media', 'critica'],
+
   /* RN-05: abre el formulario y resuelve solo cuando el ticket ya se guardó.
      rondin.js espera esta promesa antes de avanzar al siguiente punto. */
   crearDesdeHallazgo: function (registro, itemsConFalla) {
