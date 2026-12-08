@@ -3,7 +3,7 @@
    Agregar, editar y eliminar puntos, fijar su posición (mapa o GPS)
    y elegir en qué rutas aparecen.
    api/puntos.json y api/rutas.json son la base y no se tocan: los
-   cambios se guardan aparte, en este dispositivo, y se ponen encima.
+   cambios se guardan aparte, se ponen encima y se comparten (nube.js).
    (En IndexedDB se perderían al recargar los catálogos.)
    ========================================================= */
 var ICONO_EDITAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
@@ -27,6 +27,7 @@ var Ubicaciones = {
     var todos = Ubicaciones.ajustes();
     todos[idPunto] = Object.assign({}, todos[idPunto], cambios);
     localStorage.setItem(Ubicaciones.CLAVE, JSON.stringify(todos));
+    Nube.puntosCambiados();
   },
 
   /* Catálogo de puntos: base + cambios + nuevos - eliminados */
@@ -231,6 +232,7 @@ var Ubicaciones = {
     if (!confirm('¿Volver al catálogo original? Se pierden los cambios de este dispositivo.')) { return; }
     localStorage.removeItem(Ubicaciones.CLAVE);
     localStorage.removeItem(Ubicaciones.CLAVE_RUTAS);
+    Nube.puntosCambiados();
     Ubicaciones.mostrar();
   }
 };
@@ -266,3 +268,4 @@ document.addEventListener('DOMContentLoaded', function () {
 window.addEventListener('hashchange', function () {
   if (location.hash === '#puntos') { Ubicaciones.mostrar(); }
 });
+window.addEventListener('checkin-nube', function () { Ubicaciones.mostrar(); });

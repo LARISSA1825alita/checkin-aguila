@@ -16,6 +16,7 @@ var Tickets = {
     var todos = Tickets.atencion();
     todos[folio] = estatus;
     localStorage.setItem(Tickets.CLAVE_ATENCION, JSON.stringify(todos));
+    Nube.atencionCambiada(folio, estatus);
     return Tickets.mostrarTablero();
   },
 
@@ -129,15 +130,15 @@ var Tickets = {
     return tickets.filter(esCritico);
   },
 
-  /* Une los tickets de la API (Network First) con los guardados en el teléfono.
+  /* Une los tickets de la API (Network First), los de la nube y los del teléfono.
      Si el folio se repite, gana la copia local.
      Los críticos sin resolver van arriba y, después, los más nuevos. */
   reunir: function () {
     var deLaApi = descargarJSON('tickets.json').catch(function () { return []; });
 
-    return Promise.all([deLaApi, DB.listar('ordenes_mantenimiento')]).then(function (listas) {
+    return Promise.all([deLaApi, Nube.copia('tickets'), DB.listar('ordenes_mantenimiento')]).then(function (listas) {
       var porFolio = {};
-      listas[0].concat(listas[1]).forEach(function (ticket) {
+      listas[0].concat(listas[1], listas[2]).forEach(function (ticket) {
         porFolio[ticket.folioTicket] = ticket;
       });
 
@@ -262,3 +263,4 @@ window.addEventListener('hashchange', function () {
   if (location.hash === '#tickets') { Tickets.mostrarTablero(); }
 });
 window.addEventListener('checkin-sincronizado', function () { Tickets.mostrarTablero(); });
+window.addEventListener('checkin-nube', function () { Tickets.mostrarTablero(); });
