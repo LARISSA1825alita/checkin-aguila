@@ -8,7 +8,7 @@
 
 importScripts('./js/db-helper.js');
 
-var VERSION = 'v16';
+var VERSION = 'v17';
 var CACHE_SHELL = 'shell-' + VERSION;
 var CACHE_DATOS = 'datos-' + VERSION;   // rutas, puntos, checklists, inspectores
 
@@ -44,32 +44,16 @@ self.addEventListener('install', function (evento) {
   evento.waitUntil(
     caches.open(CACHE_SHELL)
       .then(function (cache) { return cache.addAll(ARCHIVOS_SHELL); })
-      .then(precargarCatalogos)
       .then(function () { return self.skipWaiting(); })
   );
 });
-
-/* Los catálogos quedan disponibles sin red desde la primera visita
-   (rutas, puntos e inspectores). */
-function precargarCatalogos() {
-  return Promise.all(URLS_CATALOGOS.map(function (archivo) {
-    var url = './api/' + archivo;
-    return fetch(url, { cache: 'reload' }).then(function (respuesta) {
-      return guardarConFecha(url, respuesta);
-    });
-  }));
-}
 
 /* ---------- ACTIVATE: borrar cachés de versiones anteriores ---------- */
 self.addEventListener('activate', function (evento) {
   evento.waitUntil(
     caches.keys()
       .then(function (nombres) {
-        // Solo las nuestras: en GitHub Pages el origen lo comparten varios proyectos
-        var viejos = nombres.filter(function (nombre) {
-          return /^(shell|datos|dinamico)-v/.test(nombre) &&
-            [CACHE_SHELL, CACHE_DATOS, CACHE_DINAMICO].indexOf(nombre) === -1;
-        });
+        var viejos = nombres.filter(function (nombre) { return nombre.indexOf(VERSION) === -1; });
         return Promise.all(viejos.map(function (nombre) { return caches.delete(nombre); }));
       })
       .then(function () { return self.clients.claim(); })
@@ -90,9 +74,6 @@ function cacheFirst(peticion) {
    Las cabeceras de una respuesta de red no se pueden modificar,
    por eso creamos una respuesta nueva con el mismo cuerpo. */
 function guardarConFecha(peticion, respuesta) {
-  // Un error del servidor no se guarda: quedaría 24 h en lugar del catálogo
-  if (!respuesta.ok) { return Promise.reject(new Error('HTTP ' + respuesta.status)); }
-
   var cabeceras = new Headers(respuesta.headers);
   cabeceras.set('x-sw-timestamp', Date.now());
   var respuestaConFecha = new Response(respuesta.body, { status: respuesta.status, headers: cabeceras });
@@ -136,12 +117,10 @@ function limitarCache(nombreCache, maximo) {
 function networkFirst(peticion) {
   return fetch(peticion)
     .then(function (respuestaRed) {
-      if (respuestaRed.ok) {
-        var copia = respuestaRed.clone();
-        caches.open(CACHE_DINAMICO)
-          .then(function (cache) { return cache.put(peticion, copia); })
-          .then(function () { return limitarCache(CACHE_DINAMICO, MAX_DINAMICO); });
-      }
+      var copia = respuestaRed.clone();
+      caches.open(CACHE_DINAMICO)
+        .then(function (cache) { return cache.put(peticion, copia); })
+        .then(function () { return limitarCache(CACHE_DINAMICO, MAX_DINAMICO); });
       return respuestaRed;
     })
     .catch(function () {
@@ -164,8 +143,6 @@ self.addEventListener('fetch', function (evento) {
   if (evento.request.method !== 'GET') { return; } // los POST van directo a la red
 
   var url = evento.request.url;
-  // Lo de otros sitios (el mapa) va directo a la red
-  if (url.indexOf(self.location.origin) !== 0) { return; }
 
   if (esCatalogo(url)) {
     evento.respondWith(cacheFirstConTTL(evento.request));
@@ -182,7 +159,7 @@ self.addEventListener('fetch', function (evento) {
    marca rondines y tickets como 'sincronizado'.
    Chrome/Android dispara el evento 'sync' aunque la PWA esté cerrada.
    Safari no tiene SyncManager: la página manda { tipo: 'sincronizar' }.
-   La API es simulada: GitHub Pages responde 404 o 405 y el servidor
+   La API es estática: GitHub Pages responde 404 o 405 y el servidor
    local responde 501. Esa respuesta HTTP confirma que hay red; sin
    red, fetch rechaza y el navegador reintenta el sync.
    ========================================================= */
@@ -202,11 +179,9 @@ function publicar(lote) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ rondines: lote.rondines, tickets: lote.tickets })
-  }).then(function (respuesta) {
-    // Un error real del servidor se reintenta
-    if (respuesta.status >= 500 && respuesta.status !== 501) {
-      return Promise.reject(new Error('Error del servidor ' + respuesta.status));
-    }
+  }).then(function () {
+    // Cualquier respuesta HTTP confirma que hay red. Sin red, fetch rechaza.
+    // GitHub Pages contesta 404 o 405; el servidor de prueba local contesta 501.
     return true;
   });
 }
@@ -236,9 +211,8 @@ function enviarPendientes(opciones) {
     lote.rondines = lote.rondines || [];
     lote.tickets = lote.tickets || [];
 
-    var nada = { rondines: 0, tickets: 0, total: 0 };
     if (lote.rondines.length === 0 && lote.tickets.length === 0) {
-      return nada;
+      return { rondines: 0, tickets: 0, total: 0 };
     }
 
     return publicar(lote).then(function () {

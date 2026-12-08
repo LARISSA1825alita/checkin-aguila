@@ -8,14 +8,6 @@
     "activa": true
   },
   {
-    "idRuta": "R-003",
-    "nombreRuta": "Accesos y estacionamiento",
-    "turno": "vespertino",
-    "puntosOrdenados": ["P-001", "P-002", "P-004"],
-    "toleranciaMinutos": 15,
-    "activa": true
-  },
-  {
     "idRuta": "R-002",
     "nombreRuta": "Sótanos y cuartos de máquinas",
     "turno": "nocturno",

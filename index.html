@@ -2,17 +2,14 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <!-- Solo se ejecuta código propio; nada externo -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="CheckIn Águila: control de rondines, mantenimiento preventivo y auditoría de infraestructura offline-first.">
-  <meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0b1424" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#102340">
 
   <!-- iOS / Safari -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CheckIn Águila">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 
@@ -22,11 +19,14 @@
   <title>CheckIn Águila</title>
 </head>
 <body>
-  <!-- ===================== APP SHELL: ESTADO DE LA CONEXIÓN ===================== -->
-  <div id="estado-red" class="red red--online" role="status" aria-live="polite">
-    <span class="red__punto" aria-hidden="true"></span>
-    <span class="red__texto">En línea</span>
-  </div>
+  <!-- ===================== APP SHELL: CABECERA ===================== -->
+  <header class="app-header">
+    <div class="marca">
+      <img src="./icons/icon-192.png" alt="" width="32" height="32">
+      <h1>CheckIn Águila</h1>
+    </div>
+    <span id="estado-red" class="chip chip--online" role="status" aria-live="polite">En línea</span>
+  </header>
 
   <!-- ===================== APP SHELL: CONTENIDO ===================== -->
   <main id="contenido" class="app-main">
@@ -35,10 +35,6 @@
     <section id="vista-rondin" class="vista" data-vista="rondin">
       <h2>Rondín en curso</h2>
       <div class="card">
-        <label for="sel-inspector">Inspector</label>
-        <select id="sel-inspector">
-          <option value="">Cargando inspectores…</option>
-        </select>
         <label for="sel-ruta">Ruta asignada</label>
         <select id="sel-ruta">
           <option value="">Cargando rutas…</option>

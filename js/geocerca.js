@@ -21,7 +21,7 @@ var Geocerca = {
   },
 
   /* RN-01: con precisión válida (<= 40 m) solo se permite si está dentro del radio.
-     Con peor precisión y fuera del radio se exige el código de zona (Plan B).
+     Si la precisión es peor, no bloquea por distancia (Plan B lo decide RN-02).
      punto usa latitudRef / longitudRef / radioGeocercaMetros. */
   validar: function (punto, posicion) {
     var distancia = Geocerca.distanciaMetros(
@@ -34,19 +34,7 @@ var Geocerca = {
     var metrosFuera = Math.max(0, distanciaRedondeada - punto.radioGeocercaMetros);
     var dentro = distancia <= punto.radioGeocercaMetros;
 
-    // Fuera del radio sin precisión suficiente para bloquear: tampoco se acepta
-    if (posicion.precisionMetros > 40 && !dentro) {
-      return {
-        permitido: false,
-        usarPlanB: true,
-        distanciaMetros: distanciaRedondeada,
-        metodoValidacion: null,
-        mensaje: 'GPS poco preciso (' + Math.round(posicion.precisionMetros) +
-          ' m). Ingresa el código de zona'
-      };
-    }
-
-    if (!dentro) {
+    if (posicion.precisionMetros <= 40 && !dentro) {
       return {
         permitido: false,
         distanciaMetros: distanciaRedondeada,
@@ -71,8 +59,7 @@ var Geocerca = {
     if (punto && punto.esInteriorSinGPS) {
       return true;
     }
-    // Permiso denegado o cancelado no cuenta: sería una forma de saltarse el GPS
-    if (errorGps && ['TIMEOUT', 'POSITION_UNAVAILABLE', 'NO_GPS'].indexOf(errorGps.code) !== -1) {
+    if (errorGps && errorGps.code === 'TIMEOUT') {
       return true;
     }
     if (posicion && posicion.precisionMetros > 100) {

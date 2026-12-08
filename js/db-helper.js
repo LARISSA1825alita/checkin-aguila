@@ -19,7 +19,7 @@ var CLAVES = {
 
 var DB = {
   NOMBRE: 'checkin_aguila',
-  VERSION: 3,
+  VERSION: 4, // dev llegó a la v3: volver a 1 rompería los teléfonos que ya la abrieron
   conexion: null, // guardamos la base abierta para no abrirla cada vez
 
   /* ---------- Abrir la base y crear los stores ---------- */
@@ -33,7 +33,7 @@ var DB = {
       // Solo corre la primera vez (o al subir VERSION): aquí se crean los stores
       peticion.onupgradeneeded = function () {
         var db = peticion.result;
-        // La versión 2 tenía un store extra que ya no se usa
+        // Una versión anterior tenía un store extra que ya no se usa
         if (db.objectStoreNames.contains('nube')) { db.deleteObjectStore('nube'); }
         // Crea solo los que falten: quien ya tenía una versión anterior conserva sus datos
         Object.keys(CLAVES).forEach(function (nombre) {
@@ -127,14 +127,8 @@ var DB = {
     });
   },
 
-  // RN-07: lo sincronizado tampoco se puede borrar
   eliminar: function (store, clave) {
-    return DB.obtener(store, clave).then(function (guardado) {
-      if (guardado && guardado.estatusSync === 'sincronizado') {
-        return Promise.reject(new Error('RN-07: el registro ' + clave + ' ya está sincronizado y no se puede borrar'));
-      }
-      return DB.transaccion(store, 'readwrite', function (s) { return s.delete(clave); });
-    });
+    return DB.transaccion(store, 'readwrite', function (s) { return s.delete(clave); });
   }
 };
 
