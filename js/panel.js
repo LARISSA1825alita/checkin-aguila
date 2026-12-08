@@ -54,7 +54,7 @@ var Panel = {
 
     return Promise.all([
       leerCatalogo('rutas.json', 'rutas_control'),
-      DB.listar('outbox_rondines'),
+      leerRondines(),
       Tickets.reunir(),
       leerCatalogo('puntos.json', 'checklists_zona'),
       descargarJSON('inspectores.json').catch(function () { return []; })
@@ -66,13 +66,22 @@ var Panel = {
         Panel.TURNOS.map(function (turno) {
           return tarjetaTurno(Panel.calcular(turno, datos[0], datos[1], datos[2], ahora));
         }).join('') +
-        '<p class="muted panel-nota">Últimas 24 horas, según lo registrado en este dispositivo.</p>';
+        '<p class="muted panel-nota">Últimas 24 horas, de este teléfono y de la nube.</p>';
     }).catch(function (error) {
       console.log('[panel] No se pudo calcular el cumplimiento:', error);
       contenedor.innerHTML = '<p class="vacio">No se pudo calcular el cumplimiento.</p>';
     });
   }
 };
+
+/* Rondines de todos: la copia de la nube y, encima, los de este teléfono. */
+function leerRondines() {
+  return Promise.all([Nube.copia('rondines'), DB.listar('outbox_rondines')]).then(function (listas) {
+    var porFolio = {};
+    listas[0].concat(listas[1]).forEach(function (r) { porFolio[r.folioRondin] = r; });
+    return Object.keys(porFolio).map(function (folio) { return porFolio[folio]; });
+  });
+}
 
 function tarjetaTurno(kpi) {
   var titulo = '<h3>' + kpi.turno.charAt(0).toUpperCase() + kpi.turno.slice(1) + '</h3>';
@@ -163,3 +172,4 @@ window.addEventListener('hashchange', function () {
   if (location.hash === '#panel') { Panel.mostrar(); }
 });
 window.addEventListener('checkin-sincronizado', function () { Panel.mostrar(); });
+window.addEventListener('checkin-nube', function () { Panel.mostrar(); });

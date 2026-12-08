@@ -2,8 +2,8 @@
    sesion.js – Inicio de sesión y roles
    Se entra con usuario (el número de empleado, solo letras y números) y código. Funciona sin red porque
    api/inspectores.json queda en caché.
-   Identifica a la persona y ordena las vistas por rol; NO es seguridad
-   real: en un sitio estático todo el código es público.
+   El teléfono solo ordena las vistas por rol; quién puede leer o
+   escribir los datos compartidos lo decide Firebase con sus reglas.
    ========================================================= */
 var Sesion = {
   CLAVE: 'checkin_sesion',
@@ -40,15 +40,20 @@ var Sesion = {
     });
   },
 
+  /* Con internet verifica Firebase. Sin red (o si la nube no responde) se
+     compara con la huella local: se puede trabajar, pero no compartir datos. */
   entrar: function (numeroEmpleado, codigo) {
     var numero = numeroEmpleado.trim().toUpperCase();
+    var clave = codigo.trim();
 
-    return Promise.all([descargarJSON('inspectores.json'), Sesion.huella(numero + ':' + codigo.trim())])
+    var enLaNube = navigator.onLine
+      ? Nube.entrar(numero, clave).then(function () { return true; }, function () { return false; })
+      : Promise.resolve(false);
+
+    return Promise.all([descargarJSON('inspectores.json'), Sesion.huella(numero + ':' + clave), enLaNube])
       .then(function (datos) {
-        var usuario = datos[0].filter(function (u) {
-          return u.numeroEmpleado === numero && u.codigoHash === datos[1];
-        })[0];
-        if (!usuario) {
+        var usuario = datos[0].filter(function (u) { return u.numeroEmpleado === numero; })[0];
+        if (!usuario || (!datos[2] && usuario.codigoHash !== datos[1])) {
           return Promise.reject(new Error('Usuario o código incorrecto'));
         }
         localStorage.setItem(Sesion.CLAVE, JSON.stringify({
@@ -64,8 +69,10 @@ var Sesion = {
   // Recargar deja la pantalla sin datos del usuario anterior
   salir: function () {
     localStorage.removeItem(Sesion.CLAVE);
-    location.hash = '';
-    location.reload();
+    Nube.salir().then(function () {
+      location.hash = '';
+      location.reload();
+    });
   },
 
   aplicar: function () {
@@ -89,7 +96,11 @@ function pintarPendientes() {
     document.getElementById('sync-estado').textContent = total
       ? 'Por enviar: ' + lote.rondines.length + ' rondines y ' + lote.tickets.length + ' tickets'
       : 'Todo está sincronizado.';
-    document.getElementById('btn-sincronizar').disabled = !total;
+    return Nube.token().then(function (token) {
+      document.getElementById('nube-estado').textContent = token
+        ? 'Datos compartidos: activos.'
+        : 'Sesión local: cierra sesión y entra con internet para compartir datos.';
+    });
   });
 }
 
@@ -112,6 +123,9 @@ document.addEventListener('DOMContentLoaded', function () {
         location.hash = Sesion.VISTAS[usuario.rol][0];
         mostrarVista(vistaActual());
         restaurarRondin();
+        pintarPendientes();
+        Sync.programar();
+        Nube.actualizar();
       })
       .catch(function (error) { aviso.textContent = error.message; });
   });
@@ -122,6 +136,7 @@ document.addEventListener('DOMContentLoaded', function () {
       toast('Sin conexión: se enviará al volver la red');
     }
     Sync.programar();
+    Nube.actualizar();
   });
 
   Sesion.aplicar();

@@ -1,0 +1,31 @@
+{
+  "rules": {
+    "rondines": {
+      ".read": "(auth.token.email === 'emp001@checkin.app' || auth.token.email === 'emp002@checkin.app' || auth.token.email === 'emp003@checkin.app')",
+      "$folio": {
+        ".read": "(auth.token.email === 'emp001@checkin.app' || auth.token.email === 'emp002@checkin.app' || auth.token.email === 'emp003@checkin.app')",
+        ".write": "(auth.token.email === 'emp001@checkin.app' || auth.token.email === 'emp002@checkin.app' || auth.token.email === 'emp003@checkin.app') && !data.exists()",
+        ".validate": "newData.hasChildren(['folioRondin', 'idInspector', 'timestampCierre'])"
+      }
+    },
+    "tickets": {
+      ".read": "(auth.token.email === 'emp001@checkin.app' || auth.token.email === 'emp002@checkin.app' || auth.token.email === 'emp003@checkin.app')",
+      "$folio": {
+        ".read": "(auth.token.email === 'emp001@checkin.app' || auth.token.email === 'emp002@checkin.app' || auth.token.email === 'emp003@checkin.app')",
+        ".write": "(auth.token.email === 'emp001@checkin.app' || auth.token.email === 'emp002@checkin.app' || auth.token.email === 'emp003@checkin.app') && !data.exists()",
+        ".validate": "newData.hasChildren(['folioTicket', 'prioridad', 'descripcionFalla'])"
+      }
+    },
+    "atencion": {
+      ".read": "(auth.token.email === 'emp001@checkin.app' || auth.token.email === 'emp002@checkin.app' || auth.token.email === 'emp003@checkin.app')",
+      "$folio": {
+        ".write": "(auth.token.email === 'emp002@checkin.app' || auth.token.email === 'emp003@checkin.app')",
+        ".validate": "newData.val() === 'en_proceso' || newData.val() === 'resuelto'"
+      }
+    },
+    "catalogo": {
+      ".read": "(auth.token.email === 'emp001@checkin.app' || auth.token.email === 'emp002@checkin.app' || auth.token.email === 'emp003@checkin.app')",
+      ".write": "auth.token.email === 'emp003@checkin.app'"
+    }
+  }
+}
