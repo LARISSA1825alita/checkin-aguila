@@ -147,6 +147,10 @@ function bitacora(registros, rutas, inspectores, ahora) {
         ? inspector.nombreCompleto + ' (' + inspector.numeroEmpleado + ')'
         : 'Inspector sin identificar') + '</p>' +
       '<p class="muted">' + escaparHTML(ruta.nombreRuta) + ' · turno ' + escaparHTML(ruta.turno) + '</p>' +
+      (registro.minutosDesdeAnterior > registro.toleranciaMinutos
+        ? '<p class="bitacora__tarde">⚠ ' + Number(registro.minutosDesdeAnterior) +
+          ' min desde el punto anterior (tolerancia ' + Number(registro.toleranciaMinutos) + ')</p>'
+        : '') +
       '<p class="muted">' + escaparHTML(resultado) + ' · ' +
       (registro.estatusSync === 'sincronizado' ? 'sincronizado' : 'pendiente de sincronizar') + '</p>' +
       '</article>';

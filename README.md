@@ -65,9 +65,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v12` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v12` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v12` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v14` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v14` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v14` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -246,7 +246,7 @@ El aviso depende de la prioridad y no de `estatusSync`, porque `escalado` pasa a
 
 ## Sesión y roles (`js/sesion.js`)
 
-Se entra con usuario (el `numeroEmpleado`, solo letras y números) y código. `api/inspectores.json` guarda la huella SHA-256 (`crypto.subtle`) y no el código; los códigos se comparten fuera del repositorio. Cada rondín guarda el `idInspector`.
+Se entra con usuario (el `numeroEmpleado`, solo letras y números) y un código de 6 dígitos. `api/inspectores.json` guarda la huella SHA-256 (`crypto.subtle`) y no el código; los códigos se comparten fuera del repositorio. Cada rondín guarda el `idInspector`.
 
 | Rol | Vistas |
 | --- | --- |
@@ -261,3 +261,9 @@ El login identifica y organiza, no protege: la app es un sitio estático públic
 - **Puntos** (`js/ubicaciones.js`): el supervisor agrega, edita y elimina puntos, elige en qué rutas aparecen y fija su posición en el mapa (`js/mapa.js`, tiles de OpenStreetMap sin librerías, requiere conexión) o con el GPS (precisión de 40 m o mejor). Los cambios valen para ese dispositivo; `api/puntos.json` y `api/rutas.json` son la base.
 - **Atención:** `en_proceso` y `resuelto` se guardan aparte del ticket, que no se modifica (RN-07).
 - **Bitácora:** el Panel lista los recorridos de las últimas 24 h con inspector, hora, ruta y turno, forma de validación, fallas y estado de sincronización.
+
+## Estado de la conexión, avance del rondín y tolerancia
+
+- **Indicador flotante:** reacciona a `online` / `offline` y cada 15 s pide el manifest con `HEAD`, para distinguir una red sin internet.
+- **Avance del rondín:** se guarda por inspector (`localStorage`). Al volver a abrir la app sigue en el mismo punto, con sus respuestas; si faltaba el ticket de una falla, lo vuelve a pedir.
+- **`toleranciaMinutos`:** se interpreta como el tiempo máximo entre cerrar un punto y el siguiente. Si se supera, la bitácora lo marca; no bloquea.

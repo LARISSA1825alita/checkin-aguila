@@ -15,11 +15,91 @@ var estadoRondin = {
   metodoValidacion: null,
   posicion: null,
   // Respuestas del checklist del punto activo: 'OK' | 'Falla' | 'No Aplica' | null
-  checklistRespuestas: []
+  checklistRespuestas: [],
+  toleranciaMinutos: null, // de la ruta: tiempo máximo entre un punto y el siguiente
+  ultimoCierre: null,
+  cierrePendiente: null    // registro cerrado que aún espera su ticket
 };
 
 var JUSTIFICACIONES_OMITIR = ['Acceso bloqueado', 'Área restringida'];
 var OPCIONES_CHECKLIST = ['OK', 'Falla', 'No Aplica'];
+
+/* ---------- Avance guardado ----------
+   Se guarda por inspector para seguir donde iba si la app se cierra. */
+function claveRondin() {
+  var usuario = Sesion.actual();
+  return usuario ? 'checkin_rondin_' + usuario.idInspector : null;
+}
+
+function guardarProgreso() {
+  var enCurso = estadoRondin.indiceActivo >= 0;
+  document.getElementById('btn-abandonar-rondin').hidden = !enCurso;
+  if (!enCurso) {
+    localStorage.removeItem(claveRondin());
+    return;
+  }
+  estadoRondin.guardadoEn = Date.now();
+  localStorage.setItem(claveRondin(), JSON.stringify(estadoRondin));
+}
+
+function restaurarRondin() {
+  var guardado = claveRondin() && JSON.parse(localStorage.getItem(claveRondin()) || 'null');
+  // Un avance de hace más de un día ya no es del turno
+  if (!guardado || Date.now() - guardado.guardadoEn > 24 * 60 * 60 * 1000) { return; }
+
+  Object.assign(estadoRondin, guardado);
+  var respuestas = estadoRondin.checklistRespuestas.slice();
+
+  document.getElementById('sel-ruta').value = estadoRondin.idRuta;
+  document.getElementById('sel-ruta').disabled = true;
+  document.getElementById('btn-iniciar-rondin').disabled = true;
+  document.getElementById('btn-abandonar-rondin').hidden = false;
+  pintarListaPuntos();
+
+  if (estadoRondin.cierrePendiente) {
+    retomarCierre(estadoRondin.cierrePendiente);
+  } else if (estadoRondin.metodoValidacion) {
+    mostrarChecklist();
+    respuestas.forEach(function (valor, i) {
+      if (valor) { elegirRespuestaChecklist(i, valor); }
+    });
+  } else {
+    mostrarPuntoActivo();
+  }
+  toast('Se recuperó tu rondín en curso');
+}
+
+/* La app se cerró entre cerrar el punto y guardar su ticket. */
+function retomarCierre(registro) {
+  document.getElementById('punto-activo').hidden = true;
+
+  DB.obtener('outbox_rondines', registro.folioRondin)
+    .then(function (existe) {
+      if (!existe) { return Outbox.encolarRondin(registro); }
+    })
+    .then(function () { return completarCierre(registro); })
+    .catch(function (error) { toast(error.message || 'No se pudo recuperar el punto'); });
+}
+
+/* Pide el ticket si hay fallas y todavía no existe, y avanza. */
+function completarCierre(registro) {
+  var fallas = itemsConFalla(registro);
+
+  return DB.listar('ordenes_mantenimiento').then(function (tickets) {
+    var yaTiene = tickets.some(function (t) { return t.folioRondinOrigen === registro.folioRondin; });
+    if (fallas.length && !yaTiene) {
+      return Tickets.crearDesdeHallazgo(registro, fallas);
+    }
+  }).then(function () {
+    estadoRondin.cierrePendiente = null;
+    estadoRondin.ultimoCierre = registro.timestampCierre;
+    estadoRondin.estados[estadoRondin.indiceActivo] = 'registrado';
+    toast(fallas.length
+      ? 'Punto cerrado · ' + fallas.length + ' falla(s) → ticket'
+      : 'Punto cerrado y encolado');
+    avanzarAlSiguiente();
+  });
+}
 
 function cargarRutas() {
   fetch(API_BASE + 'rutas.json')
@@ -32,6 +112,9 @@ function cargarRutas() {
           ruta.nombreRuta + ' (' + ruta.turno + ')</option>';
       });
       document.getElementById('sel-ruta').innerHTML = opciones;
+      if (estadoRondin.indiceActivo >= 0) {
+        document.getElementById('sel-ruta').value = estadoRondin.idRuta;
+      }
     })
     .catch(function () {
       toast('No se pudieron cargar las rutas');
@@ -73,12 +156,16 @@ function iniciarRondin() {
     estadoRondin.metodoValidacion = null;
     estadoRondin.posicion = null;
     estadoRondin.checklistRespuestas = [];
+    estadoRondin.toleranciaMinutos = datos.ruta.toleranciaMinutos;
+    estadoRondin.ultimoCierre = null;
+    estadoRondin.cierrePendiente = null;
 
     document.getElementById('sel-ruta').disabled = true;
     document.getElementById('btn-iniciar-rondin').disabled = true;
 
     pintarListaPuntos();
     mostrarPuntoActivo();
+    guardarProgreso();
     toast('Rondín iniciado: ' + datos.ruta.nombreRuta);
   }).catch(function (error) {
     toast(error.message || 'No se pudo iniciar el rondín');
@@ -282,6 +369,7 @@ function mostrarChecklist() {
   });
 
   document.getElementById('btn-cerrar-punto').addEventListener('click', cerrarPuntoActivo);
+  guardarProgreso();
 }
 
 function elegirRespuestaChecklist(indice, valor) {
@@ -300,6 +388,7 @@ function elegirRespuestaChecklist(indice, valor) {
 
   var completo = estadoRondin.checklistRespuestas.every(function (r) { return r !== null; });
   document.getElementById('btn-cerrar-punto').disabled = !completo;
+  guardarProgreso();
 }
 
 /* Arma el RegistroRondin. RN-07: timestamps solo con Date.now(), no editables. */
@@ -317,7 +406,13 @@ function armarRegistroRondin(extras) {
     });
   }
 
+  var minutos = estadoRondin.ultimoCierre
+    ? Math.round((Date.now() - estadoRondin.ultimoCierre) / 60000)
+    : null;
+
   var registro = {
+    minutosDesdeAnterior: minutos,
+    toleranciaMinutos: estadoRondin.toleranciaMinutos,
     folioRondin: 'RD-' + Date.now() + '-' + punto.idPunto,
     idRuta: estadoRondin.idRuta,
     idPunto: punto.idPunto,
@@ -358,22 +453,17 @@ function cerrarPuntoActivo() {
   }
 
   var registro = armarRegistroRondin({ omitido: false });
-  var fallas = itemsConFalla(registro);
   var btn = document.getElementById('btn-cerrar-punto');
   if (btn) { btn.disabled = true; }
 
+  estadoRondin.cierrePendiente = registro;
+  guardarProgreso();
+
   Outbox.encolarRondin(registro).then(function () {
-    if (fallas.length && typeof Tickets !== 'undefined' && Tickets.crearDesdeHallazgo) {
-      return Promise.resolve(Tickets.crearDesdeHallazgo(registro, fallas));
-    }
-  }).then(function () {
-    var indice = estadoRondin.indiceActivo;
-    estadoRondin.estados[indice] = 'registrado';
-    toast(fallas.length
-      ? 'Punto cerrado · ' + fallas.length + ' falla(s) → ticket'
-      : 'Punto cerrado y encolado');
-    avanzarAlSiguiente();
+    return completarCierre(registro);
   }).catch(function (error) {
+    estadoRondin.cierrePendiente = null;
+    guardarProgreso();
     toast(error.message || 'No se pudo guardar el rondín');
     if (btn) { btn.disabled = false; }
   });
@@ -397,6 +487,7 @@ function omitirPuntoActivo() {
   Outbox.encolarRondin(registro).then(function () {
     var indice = estadoRondin.indiceActivo;
     estadoRondin.estados[indice] = 'omitido';
+    estadoRondin.ultimoCierre = registro.timestampCierre;
     toast('Punto omitido: ' + motivo);
     avanzarAlSiguiente();
   }).catch(function (error) {
@@ -417,6 +508,7 @@ function avanzarAlSiguiente() {
     document.getElementById('sel-ruta').disabled = false;
     document.getElementById('btn-iniciar-rondin').disabled =
       document.getElementById('sel-ruta').value === '';
+    guardarProgreso();
     toast('Rondín completado');
     return;
   }
@@ -425,6 +517,7 @@ function avanzarAlSiguiente() {
   estadoRondin.estados[siguiente] = 'activo';
   pintarListaPuntos();
   mostrarPuntoActivo();
+  guardarProgreso();
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -434,5 +527,11 @@ document.addEventListener('DOMContentLoaded', function () {
     boton.disabled = select.value === '' || select.disabled;
   });
   boton.addEventListener('click', iniciarRondin);
+  document.getElementById('btn-abandonar-rondin').addEventListener('click', function () {
+    if (!confirm('¿Salir del rondín? Los puntos ya cerrados se conservan.')) { return; }
+    localStorage.removeItem(claveRondin());
+    location.reload();
+  });
   cargarRutas();
+  restaurarRondin();
 });
