@@ -7,6 +7,7 @@
 
 var estadoRondin = {
   idRuta: null,
+  idInspector: null,
   puntos: [],       // puntos de la ruta en orden (objetos de puntos.json)
   indiceActivo: -1, // índice del punto que se puede registrar
   // Por cada punto: 'pendiente' | 'activo' | 'registrado' | 'omitido'
@@ -15,91 +16,11 @@ var estadoRondin = {
   metodoValidacion: null,
   posicion: null,
   // Respuestas del checklist del punto activo: 'OK' | 'Falla' | 'No Aplica' | null
-  checklistRespuestas: [],
-  toleranciaMinutos: null, // de la ruta: tiempo máximo entre un punto y el siguiente
-  ultimoCierre: null,
-  cierrePendiente: null    // registro cerrado que aún espera su ticket
+  checklistRespuestas: []
 };
 
 var JUSTIFICACIONES_OMITIR = ['Acceso bloqueado', 'Área restringida'];
 var OPCIONES_CHECKLIST = ['OK', 'Falla', 'No Aplica'];
-
-/* ---------- Avance guardado ----------
-   Se guarda por inspector para seguir donde iba si la app se cierra. */
-function claveRondin() {
-  var usuario = Sesion.actual();
-  return usuario ? 'checkin_rondin_' + usuario.idInspector : null;
-}
-
-function guardarProgreso() {
-  var enCurso = estadoRondin.indiceActivo >= 0;
-  document.getElementById('btn-abandonar-rondin').hidden = !enCurso;
-  if (!enCurso) {
-    localStorage.removeItem(claveRondin());
-    return;
-  }
-  estadoRondin.guardadoEn = Date.now();
-  localStorage.setItem(claveRondin(), JSON.stringify(estadoRondin));
-}
-
-function restaurarRondin() {
-  var guardado = claveRondin() && JSON.parse(localStorage.getItem(claveRondin()) || 'null');
-  // Un avance de hace más de un día ya no es del turno
-  if (!guardado || Date.now() - guardado.guardadoEn > 24 * 60 * 60 * 1000) { return; }
-
-  Object.assign(estadoRondin, guardado);
-  var respuestas = estadoRondin.checklistRespuestas.slice();
-
-  document.getElementById('sel-ruta').value = estadoRondin.idRuta;
-  document.getElementById('sel-ruta').disabled = true;
-  document.getElementById('btn-iniciar-rondin').disabled = true;
-  document.getElementById('btn-abandonar-rondin').hidden = false;
-  pintarListaPuntos();
-
-  if (estadoRondin.cierrePendiente) {
-    retomarCierre(estadoRondin.cierrePendiente);
-  } else if (estadoRondin.metodoValidacion) {
-    mostrarChecklist();
-    respuestas.forEach(function (valor, i) {
-      if (valor) { elegirRespuestaChecklist(i, valor); }
-    });
-  } else {
-    mostrarPuntoActivo();
-  }
-  toast('Se recuperó tu rondín en curso');
-}
-
-/* La app se cerró entre cerrar el punto y guardar su ticket. */
-function retomarCierre(registro) {
-  document.getElementById('punto-activo').hidden = true;
-
-  DB.obtener('outbox_rondines', registro.folioRondin)
-    .then(function (existe) {
-      if (!existe) { return Outbox.encolarRondin(registro); }
-    })
-    .then(function () { return completarCierre(registro); })
-    .catch(function (error) { toast(error.message || 'No se pudo recuperar el punto'); });
-}
-
-/* Pide el ticket si hay fallas y todavía no existe, y avanza. */
-function completarCierre(registro) {
-  var fallas = itemsConFalla(registro);
-
-  return DB.listar('ordenes_mantenimiento').then(function (tickets) {
-    var yaTiene = tickets.some(function (t) { return t.folioRondinOrigen === registro.folioRondin; });
-    if (fallas.length && !yaTiene) {
-      return Tickets.crearDesdeHallazgo(registro, fallas);
-    }
-  }).then(function () {
-    estadoRondin.cierrePendiente = null;
-    estadoRondin.ultimoCierre = registro.timestampCierre;
-    estadoRondin.estados[estadoRondin.indiceActivo] = 'registrado';
-    toast(fallas.length
-      ? 'Punto cerrado · ' + fallas.length + ' falla(s) → ticket'
-      : 'Punto cerrado y encolado');
-    avanzarAlSiguiente();
-  });
-}
 
 function cargarRutas() {
   fetch(API_BASE + 'rutas.json')
@@ -112,33 +33,54 @@ function cargarRutas() {
           ruta.nombreRuta + ' (' + ruta.turno + ')</option>';
       });
       document.getElementById('sel-ruta').innerHTML = opciones;
-      if (estadoRondin.indiceActivo >= 0) {
-        document.getElementById('sel-ruta').value = estadoRondin.idRuta;
-      }
     })
     .catch(function () {
       toast('No se pudieron cargar las rutas');
     });
 }
 
-/* Lee la ruta y sus puntos desde IndexedDB, con los cambios del supervisor. */
+function cargarInspectores() {
+  descargarJSON('inspectores.json')
+    .then(function (inspectores) {
+      var opciones = '<option value="">Selecciona tu nombre</option>';
+      inspectores.forEach(function (i) {
+        opciones += '<option value="' + i.idInspector + '">' +
+          i.nombreCompleto + ' (' + i.numeroEmpleado + ')</option>';
+      });
+      document.getElementById('sel-inspector').innerHTML = opciones;
+    })
+    .catch(function () {
+      toast('No se pudieron cargar los inspectores');
+    });
+}
+
+/* Para iniciar hacen falta la ruta y el inspector. */
+function revisarInicio() {
+  var ruta = document.getElementById('sel-ruta');
+  document.getElementById('btn-iniciar-rondin').disabled =
+    ruta.disabled || !ruta.value || !document.getElementById('sel-inspector').value;
+}
+
+/* Lee la ruta elegida y sus puntos ordenados desde IndexedDB (o fetch). */
 function cargarPuntosDeRuta(idRuta) {
-  return Promise.all([DB.listar('rutas_control'), DB.listar('checklists_zona')]).then(function (datos) {
-    var ruta = Ubicaciones.rutas(datos[0]).filter(function (r) { return r.idRuta === idRuta; })[0];
+  return DB.obtener('rutas_control', idRuta).then(function (ruta) {
     if (!ruta) {
       return Promise.reject(new Error('Ruta no encontrada'));
     }
-    if (!ruta.puntosOrdenados.length) {
-      return Promise.reject(new Error('Esta ruta no tiene puntos'));
-    }
-    var porId = {};
-    Ubicaciones.puntos(datos[1]).forEach(function (punto) { porId[punto.idPunto] = punto; });
-
-    var faltantes = ruta.puntosOrdenados.filter(function (id) { return !porId[id]; });
-    if (faltantes.length) {
-      return Promise.reject(new Error('Faltan puntos: ' + faltantes.join(', ')));
-    }
-    return { ruta: ruta, puntos: ruta.puntosOrdenados.map(function (id) { return porId[id]; }) };
+    var ids = ruta.puntosOrdenados || [];
+    var lecturas = ids.map(function (idPunto) {
+      return DB.obtener('checklists_zona', idPunto);
+    });
+    return Promise.all(lecturas).then(function (puntos) {
+      var faltantes = [];
+      puntos.forEach(function (punto, i) {
+        if (!punto) { faltantes.push(ids[i]); }
+      });
+      if (faltantes.length) {
+        return Promise.reject(new Error('Faltan puntos: ' + faltantes.join(', ')));
+      }
+      return { ruta: ruta, puntos: puntos };
+    });
   });
 }
 
@@ -148,6 +90,7 @@ function iniciarRondin() {
 
   cargarPuntosDeRuta(idRuta).then(function (datos) {
     estadoRondin.idRuta = datos.ruta.idRuta;
+    estadoRondin.idInspector = document.getElementById('sel-inspector').value;
     estadoRondin.puntos = datos.puntos;
     estadoRondin.estados = datos.puntos.map(function () { return 'pendiente'; });
     estadoRondin.indiceActivo = 0;
@@ -156,16 +99,13 @@ function iniciarRondin() {
     estadoRondin.metodoValidacion = null;
     estadoRondin.posicion = null;
     estadoRondin.checklistRespuestas = [];
-    estadoRondin.toleranciaMinutos = datos.ruta.toleranciaMinutos;
-    estadoRondin.ultimoCierre = null;
-    estadoRondin.cierrePendiente = null;
 
     document.getElementById('sel-ruta').disabled = true;
+    document.getElementById('sel-inspector').disabled = true;
     document.getElementById('btn-iniciar-rondin').disabled = true;
 
     pintarListaPuntos();
     mostrarPuntoActivo();
-    guardarProgreso();
     toast('Rondín iniciado: ' + datos.ruta.nombreRuta);
   }).catch(function (error) {
     toast(error.message || 'No se pudo iniciar el rondín');
@@ -181,7 +121,7 @@ function pintarListaPuntos() {
     var estado = estadoRondin.estados[indice];
     html += '<li class="punto-item punto-item--' + estado + '" data-indice="' + indice + '">' +
       '<span class="punto-item__orden">' + (indice + 1) + '</span>' +
-      '<span class="punto-item__nombre">' + escaparHTML(punto.nombrePunto) + '</span>' +
+      '<span class="punto-item__nombre">' + punto.nombrePunto + '</span>' +
       '<span class="punto-item__estado">' + etiquetaEstado(estado) + '</span>' +
       '</li>';
   });
@@ -218,7 +158,7 @@ function mostrarPuntoActivo() {
   estadoRondin.checklistRespuestas = [];
 
   // El código de zona no se muestra: hay que leerlo en el muro (RN-02)
-  var html = '<h3>' + escaparHTML(punto.nombrePunto) + '</h3>' +
+  var html = '<h3>' + punto.nombrePunto + '</h3>' +
     (punto.esInteriorSinGPS ? '<p class="muted">Interior sin GPS (Plan B)</p>' : '') +
     '<div id="bloque-verificacion">' +
     '<button type="button" id="btn-verificar-punto" class="btn btn--primary">Verificar ubicación</button>' +
@@ -336,15 +276,15 @@ function mostrarChecklist() {
 
   estadoRondin.checklistRespuestas = items.map(function () { return null; });
 
-  var html = '<h3>' + escaparHTML(punto.nombrePunto) + '</h3>' +
+  var html = '<h3>' + punto.nombrePunto + '</h3>' +
     '<p class="muted">Checklist obligatorio · método: ' +
     estadoRondin.metodoValidacion + '</p>' +
     '<ul class="lista-checklist" id="lista-checklist">';
 
   items.forEach(function (texto, indice) {
     html += '<li class="checklist-item" data-indice="' + indice + '">' +
-      '<p class="checklist-item__texto">' + escaparHTML(texto) + '</p>' +
-      '<div class="checklist-item__ops" role="group" aria-label="' + escaparHTML(texto) + '">';
+      '<p class="checklist-item__texto">' + texto + '</p>' +
+      '<div class="checklist-item__ops" role="group" aria-label="' + texto + '">';
     OPCIONES_CHECKLIST.forEach(function (opcion) {
       html += '<button type="button" class="btn-check" data-indice="' + indice +
         '" data-valor="' + opcion + '">' + opcion + '</button>';
@@ -369,7 +309,6 @@ function mostrarChecklist() {
   });
 
   document.getElementById('btn-cerrar-punto').addEventListener('click', cerrarPuntoActivo);
-  guardarProgreso();
 }
 
 function elegirRespuestaChecklist(indice, valor) {
@@ -388,7 +327,6 @@ function elegirRespuestaChecklist(indice, valor) {
 
   var completo = estadoRondin.checklistRespuestas.every(function (r) { return r !== null; });
   document.getElementById('btn-cerrar-punto').disabled = !completo;
-  guardarProgreso();
 }
 
 /* Arma el RegistroRondin. RN-07: timestamps solo con Date.now(), no editables. */
@@ -406,17 +344,11 @@ function armarRegistroRondin(extras) {
     });
   }
 
-  var minutos = estadoRondin.ultimoCierre
-    ? Math.round((Date.now() - estadoRondin.ultimoCierre) / 60000)
-    : null;
-
   var registro = {
-    minutosDesdeAnterior: minutos,
-    toleranciaMinutos: estadoRondin.toleranciaMinutos,
     folioRondin: 'RD-' + Date.now() + '-' + punto.idPunto,
     idRuta: estadoRondin.idRuta,
     idPunto: punto.idPunto,
-    idInspector: Sesion.actual().idInspector,
+    idInspector: estadoRondin.idInspector,
     nombrePunto: punto.nombrePunto,
     timestampInicio: estadoRondin.timestampInicioPunto || Date.now(),
     timestampCierre: Date.now(),
@@ -453,17 +385,22 @@ function cerrarPuntoActivo() {
   }
 
   var registro = armarRegistroRondin({ omitido: false });
+  var fallas = itemsConFalla(registro);
   var btn = document.getElementById('btn-cerrar-punto');
   if (btn) { btn.disabled = true; }
 
-  estadoRondin.cierrePendiente = registro;
-  guardarProgreso();
-
   Outbox.encolarRondin(registro).then(function () {
-    return completarCierre(registro);
+    if (fallas.length && typeof Tickets !== 'undefined' && Tickets.crearDesdeHallazgo) {
+      return Promise.resolve(Tickets.crearDesdeHallazgo(registro, fallas));
+    }
+  }).then(function () {
+    var indice = estadoRondin.indiceActivo;
+    estadoRondin.estados[indice] = 'registrado';
+    toast(fallas.length
+      ? 'Punto cerrado · ' + fallas.length + ' falla(s) → ticket'
+      : 'Punto cerrado y encolado');
+    avanzarAlSiguiente();
   }).catch(function (error) {
-    estadoRondin.cierrePendiente = null;
-    guardarProgreso();
     toast(error.message || 'No se pudo guardar el rondín');
     if (btn) { btn.disabled = false; }
   });
@@ -487,7 +424,6 @@ function omitirPuntoActivo() {
   Outbox.encolarRondin(registro).then(function () {
     var indice = estadoRondin.indiceActivo;
     estadoRondin.estados[indice] = 'omitido';
-    estadoRondin.ultimoCierre = registro.timestampCierre;
     toast('Punto omitido: ' + motivo);
     avanzarAlSiguiente();
   }).catch(function (error) {
@@ -506,9 +442,8 @@ function avanzarAlSiguiente() {
       '<p class="ok">Rondín terminado. Todos los puntos fueron atendidos.</p>';
     document.getElementById('punto-activo').hidden = false;
     document.getElementById('sel-ruta').disabled = false;
-    document.getElementById('btn-iniciar-rondin').disabled =
-      document.getElementById('sel-ruta').value === '';
-    guardarProgreso();
+    document.getElementById('sel-inspector').disabled = false;
+    revisarInicio();
     toast('Rondín completado');
     return;
   }
@@ -517,21 +452,14 @@ function avanzarAlSiguiente() {
   estadoRondin.estados[siguiente] = 'activo';
   pintarListaPuntos();
   mostrarPuntoActivo();
-  guardarProgreso();
 }
 
 document.addEventListener('DOMContentLoaded', function () {
   var select = document.getElementById('sel-ruta');
   var boton = document.getElementById('btn-iniciar-rondin');
-  select.addEventListener('change', function () {
-    boton.disabled = select.value === '' || select.disabled;
-  });
+  select.addEventListener('change', revisarInicio);
+  document.getElementById('sel-inspector').addEventListener('change', revisarInicio);
   boton.addEventListener('click', iniciarRondin);
-  document.getElementById('btn-abandonar-rondin').addEventListener('click', function () {
-    if (!confirm('¿Salir del rondín? Los puntos ya cerrados se conservan.')) { return; }
-    localStorage.removeItem(claveRondin());
-    location.reload();
-  });
   cargarRutas();
-  restaurarRondin();
+  cargarInspectores();
 });

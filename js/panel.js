@@ -54,34 +54,22 @@ var Panel = {
 
     return Promise.all([
       leerCatalogo('rutas.json', 'rutas_control'),
-      leerRondines(),
+      DB.listar('outbox_rondines'),
       Tickets.reunir(),
-      leerCatalogo('puntos.json', 'checklists_zona'),
-      descargarJSON('inspectores.json').catch(function () { return []; })
+      leerCatalogo('puntos.json', 'checklists_zona')
     ]).then(function (datos) {
       var ahora = Date.now();
-      document.getElementById('panel-bitacora').innerHTML =
-        bitacora(datos[1], datos[0], datos[4], ahora);
       contenedor.innerHTML = avisoCriticos(Tickets.criticosAbiertos(datos[2]), datos[3]) +
         Panel.TURNOS.map(function (turno) {
-          return tarjetaTurno(Panel.calcular(turno, datos[0], datos[1], datos[2], ahora));
-        }).join('') +
-        '<p class="muted panel-nota">Últimas 24 horas, de este teléfono y de la nube.</p>';
+        return tarjetaTurno(Panel.calcular(turno, datos[0], datos[1], datos[2], ahora));
+      }).join('') +
+        '<p class="muted panel-nota">Últimas 24 horas, según lo registrado en este dispositivo.</p>';
     }).catch(function (error) {
       console.log('[panel] No se pudo calcular el cumplimiento:', error);
       contenedor.innerHTML = '<p class="vacio">No se pudo calcular el cumplimiento.</p>';
     });
   }
 };
-
-/* Rondines de todos: la copia de la nube y, encima, los de este teléfono. */
-function leerRondines() {
-  return Promise.all([Nube.copia('rondines'), DB.listar('outbox_rondines')]).then(function (listas) {
-    var porFolio = {};
-    listas[0].concat(listas[1]).forEach(function (r) { porFolio[r.folioRondin] = r; });
-    return Object.keys(porFolio).map(function (folio) { return porFolio[folio]; });
-  });
-}
 
 function tarjetaTurno(kpi) {
   var titulo = '<h3>' + kpi.turno.charAt(0).toUpperCase() + kpi.turno.slice(1) + '</h3>';
@@ -124,52 +112,9 @@ function avisoCriticos(criticos, puntos) {
     '</div>';
 }
 
-/* Quién pasó por cada punto, cuándo y con qué resultado (últimas 24 h). */
-function bitacora(registros, rutas, inspectores, ahora) {
-  var porRuta = {};
-  var porInspector = {};
-  rutas.forEach(function (ruta) { porRuta[ruta.idRuta] = ruta; });
-  inspectores.forEach(function (i) { porInspector[i.idInspector] = i; });
-
-  var recientes = registros
-    .filter(function (r) { return ahora - r.timestampCierre <= Panel.VENTANA_MS; })
-    .sort(function (a, b) { return b.timestampCierre - a.timestampCierre; });
-
-  if (!recientes.length) { return '<p class="vacio">Sin recorridos registrados.</p>'; }
-
-  return recientes.map(function (registro) {
-    var ruta = porRuta[registro.idRuta] || { nombreRuta: registro.idRuta, turno: 'sin turno' };
-    var inspector = porInspector[registro.idInspector];
-    var fallas = (registro.respuestasChecklist || [])
-      .filter(function (r) { return r.resultado === 'Falla'; }).length;
-    var resultado = registro.omitido
-      ? 'Omitido: ' + registro.justificacionOmitir
-      : (registro.metodoValidacion === 'gps_geocerca' ? 'Validado por GPS' : 'Validado por código') +
-        ' · ' + (fallas ? fallas + ' falla(s)' : 'sin fallas');
-    var hora = new Date(registro.timestampCierre).toLocaleString('es-MX', {
-      day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
-    });
-
-    return '<article class="card bitacora">' +
-      '<p><strong>' + escaparHTML(registro.nombrePunto) + '</strong> · ' + escaparHTML(hora) + '</p>' +
-      '<p>' + escaparHTML(inspector
-        ? inspector.nombreCompleto + ' (' + inspector.numeroEmpleado + ')'
-        : 'Inspector sin identificar') + '</p>' +
-      '<p class="muted">' + escaparHTML(ruta.nombreRuta) + ' · turno ' + escaparHTML(ruta.turno) + '</p>' +
-      (registro.minutosDesdeAnterior > registro.toleranciaMinutos
-        ? '<p class="bitacora__tarde">⚠ ' + Number(registro.minutosDesdeAnterior) +
-          ' min desde el punto anterior (tolerancia ' + Number(registro.toleranciaMinutos) + ')</p>'
-        : '') +
-      '<p class="muted">' + escaparHTML(resultado) + ' · ' +
-      (registro.estatusSync === 'sincronizado' ? 'sincronizado' : 'pendiente de sincronizar') + '</p>' +
-      '</article>';
-  }).join('');
-}
-
 // El panel se recalcula al abrir la vista y cuando el SW termina de sincronizar
 document.addEventListener('DOMContentLoaded', function () { Panel.mostrar(); });
 window.addEventListener('hashchange', function () {
   if (location.hash === '#panel') { Panel.mostrar(); }
 });
 window.addEventListener('checkin-sincronizado', function () { Panel.mostrar(); });
-window.addEventListener('checkin-nube', function () { Panel.mostrar(); });

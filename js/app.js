@@ -18,7 +18,6 @@ function toast(mensaje) {
 
 // Muestra solo la sección cuyo data-vista coincide
 function mostrarVista(nombre) {
-  nombre = Sesion.vistaPermitida(nombre);
   document.querySelectorAll('.vista').forEach(function (vista) {
     vista.hidden = vista.dataset.vista !== nombre;
   });

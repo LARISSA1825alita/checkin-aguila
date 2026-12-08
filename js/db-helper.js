@@ -14,13 +14,12 @@ var CLAVES = {
   rutas_control: 'idRuta',
   checklists_zona: 'idPunto',
   outbox_rondines: 'folioRondin',
-  ordenes_mantenimiento: 'folioTicket',
-  nube: 'clave' // credencial y copia de lo que viene de otros teléfonos
+  ordenes_mantenimiento: 'folioTicket'
 };
 
 var DB = {
   NOMBRE: 'checkin_aguila',
-  VERSION: 2,
+  VERSION: 3,
   conexion: null, // guardamos la base abierta para no abrirla cada vez
 
   /* ---------- Abrir la base y crear los stores ---------- */
@@ -34,7 +33,9 @@ var DB = {
       // Solo corre la primera vez (o al subir VERSION): aquí se crean los stores
       peticion.onupgradeneeded = function () {
         var db = peticion.result;
-        // Crea solo los que falten: quien ya tenía la versión 1 conserva sus datos
+        // La versión 2 tenía un store extra que ya no se usa
+        if (db.objectStoreNames.contains('nube')) { db.deleteObjectStore('nube'); }
+        // Crea solo los que falten: quien ya tenía una versión anterior conserva sus datos
         Object.keys(CLAVES).forEach(function (nombre) {
           if (db.objectStoreNames.contains(nombre)) { return; }
           var store = db.createObjectStore(nombre, { keyPath: CLAVES[nombre] });
