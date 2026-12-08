@@ -247,54 +247,7 @@ img, video, canvas { max-width: 100%; }
 
 
 
-/* ---------- Inicio de sesión ---------- */
-.login { max-width: 420px; margin: 0 auto; padding: calc(48px + env(safe-area-inset-top)) 16px 24px; }
-.login h2 { margin: 0 0 16px; }
-body.sin-sesion .app-main,
-body.sin-sesion .app-nav { display: none; }
-.card .btn + .btn, .ticket .btn { margin-top: 8px; }
-
-/* ---------- Bitácora y mapa ---------- */
-.bitacora__titulo { margin-top: 24px; }
-.bitacora p { margin: 0 0 4px; overflow-wrap: anywhere; }
-.bitacora .bitacora__tarde { color: var(--aviso); font-weight: 600; }
-.mapa {
-  position: relative; overflow: hidden;
-  height: 40vh; min-height: 220px;
-  border-radius: 10px; background: var(--borde);
-  touch-action: none; cursor: grab; user-select: none;
-}
-.mapa img { position: absolute; width: 256px; height: 256px; max-width: none; }
-.mapa__radio, .mapa__mira {
-  position: absolute; left: 50%; top: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%; pointer-events: none;
-}
-.mapa__radio { border: 2px solid var(--falla); background: rgba(198, 40, 40, .15); }
-.mapa__mira { width: 12px; height: 12px; background: var(--falla); border: 2px solid #fff; }
-.mapa__credito {
-  position: absolute; right: 0; bottom: 0;
-  padding: 0 4px; font-size: .65rem;
-  background: rgba(255, 255, 255, .8); color: #333;
-}
-.mapa__zoom { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
-.mapa__zoom .btn, .dialogo .mapa__zoom .btn { margin: 0; width: 100%; }
-
-.opcion { display: flex; align-items: center; gap: 8px; font-weight: 400; margin-bottom: 10px; }
-.opcion input { width: auto; margin: 0; }
-
-.punto-card__cabecera { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
-.punto-card__cabecera h3 { flex: 1; min-width: 0; margin: 0; align-self: center; overflow-wrap: anywhere; }
-.btn-icono {
-  flex-shrink: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 40px; height: 40px;
-  border: 1px solid var(--borde); border-radius: 10px;
-  background: var(--superficie); color: var(--texto);
-  cursor: pointer;
-}
-.btn-icono svg { width: 20px; height: 20px; fill: currentColor; }
-.btn-icono--peligro { color: var(--falla); }
+.card .btn + .btn { margin-top: 8px; }
 
 /* ---------- Navegación inferior ---------- */
 .app-nav {

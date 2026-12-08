@@ -6,9 +6,9 @@
    db-helper se importa primero: el sync usa el mismo Outbox que la página.
    ========================================================= */
 
-importScripts('./js/db-helper.js', './js/config.js', './js/nube.js');
+importScripts('./js/db-helper.js');
 
-var VERSION = 'v15';
+var VERSION = 'v16';
 var CACHE_SHELL = 'shell-' + VERSION;
 var CACHE_DATOS = 'datos-' + VERSION;   // rutas, puntos, checklists, inspectores
 
@@ -26,8 +26,6 @@ var ARCHIVOS_SHELL = [
   './js/app.js',
   './js/install.js',
   './js/db-helper.js',
-  './js/config.js',
-  './js/nube.js',
   './js/geo-helper.js',
   './js/camera-helper.js',
   './js/sync-helper.js',
@@ -35,9 +33,6 @@ var ARCHIVOS_SHELL = [
   './js/rondin.js',
   './js/tickets.js',
   './js/panel.js',
-  './js/mapa.js',
-  './js/ubicaciones.js',
-  './js/sesion.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
@@ -55,7 +50,7 @@ self.addEventListener('install', function (evento) {
 });
 
 /* Los catálogos quedan disponibles sin red desde la primera visita
-   (incluye los usuarios, para poder iniciar sesión offline). */
+   (rutas, puntos e inspectores). */
 function precargarCatalogos() {
   return Promise.all(URLS_CATALOGOS.map(function (archivo) {
     var url = './api/' + archivo;
@@ -183,12 +178,13 @@ self.addEventListener('fetch', function (evento) {
 
 /* =========================================================
    BACKGROUND SYNC (Integrante 3)
-   Lee el outbox de IndexedDB (db-helper.js), sube rondines y tickets
-   a Firebase (nube.js) y los marca como 'sincronizado'.
+   Lee el outbox de IndexedDB (db-helper.js) y, si hay red,
+   marca rondines y tickets como 'sincronizado'.
    Chrome/Android dispara el evento 'sync' aunque la PWA esté cerrada.
    Safari no tiene SyncManager: la página manda { tipo: 'sincronizar' }.
-   Sin sesión en la nube los registros se quedan 'pendiente'.
-   Si falla la red o la nube, la promesa se rechaza y se reintenta.
+   La API es simulada: GitHub Pages responde 404 o 405 y el servidor
+   local responde 501. Esa respuesta HTTP confirma que hay red; sin
+   red, fetch rechaza y el navegador reintenta el sync.
    ========================================================= */
 
 var envioEnCurso = null;
@@ -199,6 +195,20 @@ function avisarClientes(mensaje) {
     .then(function (clientes) {
       clientes.forEach(function (cliente) { cliente.postMessage(mensaje); });
     });
+}
+
+function publicar(lote) {
+  return fetch('./api/sincronizar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rondines: lote.rondines, tickets: lote.tickets })
+  }).then(function (respuesta) {
+    // Un error real del servidor se reintenta
+    if (respuesta.status >= 500 && respuesta.status !== 501) {
+      return Promise.reject(new Error('Error del servidor ' + respuesta.status));
+    }
+    return true;
+  });
 }
 
 function marcarLote(lote) {
@@ -231,17 +241,14 @@ function enviarPendientes(opciones) {
       return nada;
     }
 
-    return Nube.token().then(function (token) {
-      if (!token) { return nada; }
-      return Nube.subirLote(lote).then(function () {
-        return marcarLote(lote);
-      }).then(function () {
-        return {
-          rondines: lote.rondines.length,
-          tickets: lote.tickets.length,
-          total: lote.rondines.length + lote.tickets.length
-        };
-      });
+    return publicar(lote).then(function () {
+      return marcarLote(lote);
+    }).then(function () {
+      return {
+        rondines: lote.rondines.length,
+        tickets: lote.tickets.length,
+        total: lote.rondines.length + lote.tickets.length
+      };
     });
   }).then(function (resumen) {
     if (resumen.total > 0) {

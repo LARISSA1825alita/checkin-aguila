@@ -25,10 +25,7 @@ js/
   geocerca.js       Haversine y validación de geocerca            (I4)
   rondin.js         Flujo del rondín, secuencia y checklist       (I4)
   tickets.js        Tickets automáticos                           (I5)
-  panel.js          Panel de supervisión y bitácora               (I5)
-  sesion.js         Inicio de sesión y roles                      (I5)
-  ubicaciones.js    Puntos de control del supervisor              (I5)
-  mapa.js           Selector de ubicación en el mapa              (I5)
+  panel.js          Panel de supervisión                          (I5)
 ```
 
 ## Equipo
@@ -65,9 +62,9 @@ Después abrir un Pull Request de `feature/integrante-N` hacia `dev`.
 
 | Caché | Qué guarda | Estrategia |
 | --- | --- | --- |
-| `shell-v15` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
-| `datos-v15` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
-| `dinamico-v15` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
+| `shell-v16` | HTML, CSS, JS, iconos, manifest | **Cache First** (precaché en `install`) |
+| `datos-v16` | `api/rutas.json`, `api/puntos.json` (con checklists), `api/inspectores.json` | **Cache First con TTL de 24 h** |
+| `dinamico-v16` | `api/tickets.json`, historial | **Network First** con límite de **30** entradas (FIFO) |
 
 ### Cache First (App Shell)
 Se busca en la caché; si no está, se va a la red. Así la app abre sin conexión.
@@ -104,7 +101,7 @@ Abrir `http://localhost:8765` (el Service Worker funciona en `localhost` sin HTT
 
 ## IndexedDB y patrón Outbox (`js/db-helper.js`)
 
-Base de datos `checkin_aguila`, versión 2 (agrega el store `nube` para la credencial y la copia de lo que viene de otros teléfonos). Los stores se crean en `onupgradeneeded`.
+Base de datos `checkin_aguila`, versión 3. Los stores se crean en `onupgradeneeded`.
 
 | Object Store | Clave (`keyPath`) | Índice | Qué guarda |
 | --- | --- | --- | --- |
@@ -141,10 +138,10 @@ Al guardar un rondín o un ticket, `Outbox.encolarRondin` / `Outbox.encolarTicke
 | Chrome / Android (`SyncManager`) | `registration.sync.register('sync-outbox')`. El service worker lo procesa con `sync` aunque la PWA se haya cerrado. |
 | Safari / iOS (sin `SyncManager`) | `window.addEventListener('online')` pide el mismo envío al service worker. Solo corre con la app abierta. |
 
-El service worker (`importScripts` de `db-helper.js`, `config.js` y `nube.js`):
+El service worker (`importScripts` de `db-helper.js`):
 
 1. Lee `Outbox.pendientes()` (rondines `pendiente` y tickets `pendiente` o `escalado`; los críticos van primero).
-2. Sube cada registro a Firebase Realtime Database. Si no hay sesión en la nube se quedan `pendiente`; si falla la red, el Background Sync reintenta.
+2. Hace `POST ./api/sincronizar` con el lote. No hay backend: GitHub Pages responde 404 o 405 y el servidor local responde 501. Esas respuestas confirman que hay red; otro error 5xx se reintenta. Si no hay red, `fetch` rechaza y el Background Sync reintenta.
 3. Marca cada registro con `Outbox.marcarSincronizado`. Si ya estaba sincronizado, la llamada resuelve y el lote sigue.
 4. Avisa a las ventanas abiertas con `postMessage`.
 
@@ -244,45 +241,6 @@ Un ticket `critica` se guarda con `estatusSync: 'escalado'` (`Outbox.encolarTick
 
 El aviso depende de la prioridad y no de `estatusSync`, porque `escalado` pasa a `sincronizado` al enviarse y la falla sigue abierta.
 
-## Sesión y roles (`js/sesion.js`)
+## Inspector del rondín
 
-Se entra con usuario (el `numeroEmpleado`, solo letras y números) y un código de 6 dígitos. `api/inspectores.json` guarda la huella SHA-256 (`crypto.subtle`) y no el código; los códigos se comparten fuera del repositorio. Cada rondín guarda el `idInspector`.
-
-| Rol | Vistas |
-| --- | --- |
-| `seguridad` | Rondín, Tickets, Ajustes |
-| `mantenimiento` | Tickets (puede atenderlos), Rondín, Ajustes |
-| `supervisor` | Panel, Tickets (puede atenderlos), Puntos, Rondín, Ajustes |
-
-El teléfono solo ordena las vistas; el acceso a los datos compartidos lo verifica Firebase con sus reglas.
-
-## Puntos de control y atención de tickets
-
-- **Puntos** (`js/ubicaciones.js`): el supervisor agrega, edita y elimina puntos, elige en qué rutas aparecen y fija su posición en el mapa (`js/mapa.js`, tiles de OpenStreetMap sin librerías, requiere conexión) o con el GPS (precisión de 40 m o mejor). Los cambios se comparten con los demás teléfonos; `api/puntos.json` y `api/rutas.json` son la base.
-- **Atención:** `en_proceso` y `resuelto` se guardan aparte del ticket, que no se modifica (RN-07).
-- **Bitácora:** el Panel lista los recorridos de las últimas 24 h con inspector, hora, ruta y turno, forma de validación, fallas y estado de sincronización.
-
-## Estado de la conexión, avance del rondín y tolerancia
-
-- **Indicador flotante:** reacciona a `online` / `offline` y cada 15 s pide el manifest con `HEAD`, para distinguir una red sin internet.
-- **Avance del rondín:** se guarda por inspector (`localStorage`). Al volver a abrir la app sigue en el mismo punto, con sus respuestas; si faltaba el ticket de una falla, lo vuelve a pedir.
-- **`toleranciaMinutos`:** se interpreta como el tiempo máximo entre cerrar un punto y el siguiente. Si se supera, la bitácora lo marca; no bloquea.
-
-## Datos compartidos (`js/nube.js`)
-
-Firebase por REST con `fetch`, sin librerías. Configuración en `js/config.js`.
-
-| Dato | Quién escribe | Cuándo viaja |
-| --- | --- | --- |
-| Rondines y tickets | Todos (solo crear, RN-07) | Background Sync |
-| Puntos y rutas | Supervisor | Al guardar o al volver la red |
-| Atención de tickets | Mantenimiento y supervisor | Al marcar o al volver la red |
-
-Lo recibido se actualiza al abrir o cambiar de vista y cada 30 s.
-
-**Preparación en la consola de Firebase**
-
-1. *Authentication*: activar correo y contraseña, y crear `emp001@checkin.app`, `emp002@checkin.app` y `emp003@checkin.app` (la contraseña es el código de acceso).
-2. *Realtime Database → Reglas*: pegar `database.rules.json` y publicar.
-
-Nunca subir la llave `adminsdk`.
+Antes de iniciar se elige el inspector (`api/inspectores.json`, en Cache API). Su `idInspector` queda en cada `RegistroRondin`.

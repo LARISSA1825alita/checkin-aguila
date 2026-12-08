@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <!-- Solo se ejecuta código propio; fuera del sitio solo se usan el mapa y Firebase -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://rondines-57659-default-rtdb.firebaseio.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <!-- Solo se ejecuta código propio; nada externo -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="CheckIn Águila: control de rondines, mantenimiento preventivo y auditoría de infraestructura offline-first.">
   <meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
@@ -21,20 +21,7 @@
   <link rel="stylesheet" href="./css/styles.css">
   <title>CheckIn Águila</title>
 </head>
-<body class="sin-sesion">
-  <!-- Inicio de sesión (sesion.js) -->
-  <section id="pantalla-login" class="login">
-    <form id="form-login" class="card">
-      <h2>Iniciar sesión</h2>
-      <label for="login-numero">Usuario</label>
-      <input type="text" id="login-numero" placeholder="EMP000" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="12" required>
-      <label for="login-codigo">Código de acceso</label>
-      <input type="password" id="login-codigo" inputmode="numeric" maxlength="6" placeholder="6 dígitos" autocomplete="current-password" required>
-      <p id="login-error" class="error" role="alert"></p>
-      <button type="submit" class="btn btn--primary">Entrar</button>
-    </form>
-  </section>
-
+<body>
   <!-- ===================== APP SHELL: ESTADO DE LA CONEXIÓN ===================== -->
   <div id="estado-red" class="red red--online" role="status" aria-live="polite">
     <span class="red__punto" aria-hidden="true"></span>
@@ -48,6 +35,10 @@
     <section id="vista-rondin" class="vista" data-vista="rondin">
       <h2>Rondín en curso</h2>
       <div class="card">
+        <label for="sel-inspector">Inspector</label>
+        <select id="sel-inspector">
+          <option value="">Cargando inspectores…</option>
+        </select>
         <label for="sel-ruta">Ruta asignada</label>
         <select id="sel-ruta">
           <option value="">Cargando rutas…</option>
@@ -58,7 +49,6 @@
       <ol id="lista-puntos" class="lista-puntos" aria-label="Puntos de control"></ol>
       <!-- Detalle del punto activo: geocerca / Plan B / checklist (rondin.js) -->
       <div id="punto-activo" class="card" hidden></div>
-      <button type="button" id="btn-abandonar-rondin" class="btn" hidden>Salir del rondín</button>
     </section>
 
     <!-- Vista: Tickets de mantenimiento (Integrante 5) -->
@@ -75,37 +65,11 @@
       <div id="panel-cumplimiento" class="grid-kpi">
         <p class="vacio">El tablero de cumplimiento por turno aparecerá aquí.</p>
       </div>
-      <h2 class="bitacora__titulo">Bitácora</h2>
-      <div id="panel-bitacora"></div>
-    </section>
-
-    <!-- Vista: Puntos de control, solo supervisor (ubicaciones.js) -->
-    <section id="vista-puntos" class="vista" data-vista="puntos" hidden>
-      <h2>Puntos de control</h2>
-      <p class="muted">Los cambios llegan a los demás teléfonos cuando hay internet.</p>
-      <div class="card">
-        <button type="button" id="btn-punto-nuevo" class="btn btn--primary">Agregar punto</button>
-        <button type="button" id="btn-puntos-restaurar" class="btn">Restaurar catálogo original</button>
-      </div>
-      <div id="lista-ubicaciones"></div>
     </section>
 
     <!-- Vista: Ajustes / instalación (Integrante 1) -->
     <section id="vista-ajustes" class="vista" data-vista="ajustes" hidden>
       <h2>Ajustes</h2>
-
-      <div class="card">
-        <h3 id="sesion-nombre"></h3>
-        <p id="sesion-datos" class="muted"></p>
-        <button type="button" id="btn-salir" class="btn">Cerrar sesión</button>
-      </div>
-
-      <div class="card">
-        <h3>Sincronización</h3>
-        <p id="sync-estado"></p>
-        <p id="nube-estado" class="muted"></p>
-        <button type="button" id="btn-sincronizar" class="btn">Sincronizar ahora</button>
-      </div>
 
       <div class="card" id="card-instalar">
         <h3>Instalar aplicación</h3>
@@ -130,10 +94,6 @@
     <a href="#panel" data-ir="panel">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4V10H4v10zm6 0h4V4h-4v16zm6 0h4v-7h-4v7z"/></svg>
       <span>Panel</span>
-    </a>
-    <a href="#puntos" data-ir="puntos">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 3h-2.07A7 7 0 0 0 13 5.07V3h-2v2.07A7 7 0 0 0 5.07 11H3v2h2.07A7 7 0 0 0 11 18.93V21h2v-2.07A7 7 0 0 0 18.93 13H21v-2zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>
-      <span>Puntos</span>
     </a>
     <a href="#ajustes" data-ir="ajustes">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
@@ -177,52 +137,10 @@
     </form>
   </dialog>
 
-  <!-- Alta y edición de un punto de control (ubicaciones.js) -->
-  <dialog id="dlg-punto" class="dialogo">
-    <h3 id="punto-titulo">Nuevo punto</h3>
-    <form id="form-punto" novalidate>
-      <label for="punto-nombre">Nombre</label>
-      <input type="text" id="punto-nombre" maxlength="60">
-      <label for="punto-codigo">Código de zona (rotulado en el muro)</label>
-      <input type="text" id="punto-codigo" maxlength="24" autocapitalize="characters">
-      <label class="opcion"><input type="checkbox" id="punto-interior"> Interior sin GPS</label>
-      <label for="punto-radio">Radio de la geocerca (metros)</label>
-      <input type="number" id="punto-radio" min="10" max="500" value="50">
-      <label for="punto-checklist">Revisiones (una por línea)</label>
-      <textarea id="punto-checklist" rows="4"></textarea>
-      <p><strong>Rutas donde aparece</strong></p>
-      <div id="punto-rutas"></div>
-      <p id="punto-error" class="error" role="alert"></p>
-      <button type="submit" class="btn btn--primary">Guardar punto</button>
-      <button type="button" id="btn-punto-cancelar" class="btn">Cancelar</button>
-    </form>
-  </dialog>
-
-  <!-- Elegir la ubicación de un punto (mapa.js) -->
-  <dialog id="dlg-mapa" class="dialogo">
-    <h3>Elegir en el mapa</h3>
-    <p class="muted">Arrastra el mapa hasta dejar el punto bajo la mira.</p>
-    <div id="mapa" class="mapa">
-      <div id="mapa-tiles"></div>
-      <div id="mapa-radio" class="mapa__radio"></div>
-      <div class="mapa__mira"></div>
-      <span class="mapa__credito">© OpenStreetMap</span>
-    </div>
-    <div class="mapa__zoom">
-      <button type="button" id="btn-mapa-menos" class="btn" aria-label="Alejar">−</button>
-      <button type="button" id="btn-mapa-mas" class="btn" aria-label="Acercar">+</button>
-    </div>
-    <p id="mapa-coords" class="muted"></p>
-    <form method="dialog">
-      <button class="btn btn--primary" value="guardar">Guardar esta ubicación</button>
-      <button class="btn" value="">Cancelar</button>
-    </form>
-  </dialog>
-
   <!-- Pre-permiso de ubicación: el GPS no se pide hasta pulsar Continuar -->
   <dialog id="dlg-geo" class="dialogo">
     <h3>Ubicación de este punto</h3>
-    <p>CheckIn Águila usará el GPS solo para comprobar o registrar la ubicación de un punto de control. No se rastrea el recorrido ni se guarda la posición si cancelas.</p>
+    <p>CheckIn Águila usará el GPS solo para comprobar que estás dentro de la geocerca de este punto de control. No se rastrea el recorrido ni se guarda la posición si cancelas.</p>
     <button type="button" id="btn-geo-aceptar" class="btn btn--primary">Continuar y permitir ubicación</button>
     <button type="button" id="btn-geo-cancelar" class="btn">Ahora no</button>
   </dialog>
@@ -249,8 +167,6 @@
 
   <!-- Módulos (orden: utilidades → negocio → arranque) -->
   <script src="./js/db-helper.js"></script>
-  <script src="./js/config.js"></script>
-  <script src="./js/nube.js"></script>
   <script src="./js/geo-helper.js"></script>
   <script src="./js/camera-helper.js"></script>
   <script src="./js/sync-helper.js"></script>
@@ -258,9 +174,6 @@
   <script src="./js/rondin.js"></script>
   <script src="./js/tickets.js"></script>
   <script src="./js/panel.js"></script>
-  <script src="./js/mapa.js"></script>
-  <script src="./js/ubicaciones.js"></script>
-  <script src="./js/sesion.js"></script>
   <script src="./js/install.js"></script>
   <script src="./js/app.js"></script>
 </body>
