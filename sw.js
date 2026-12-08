@@ -6,9 +6,9 @@
    db-helper se importa primero: el sync usa el mismo Outbox que la página.
    ========================================================= */
 
-importScripts('./js/db-helper.js');
+importScripts('./js/db-helper.js', './js/config.js', './js/nube.js');
 
-var VERSION = 'v14';
+var VERSION = 'v15';
 var CACHE_SHELL = 'shell-' + VERSION;
 var CACHE_DATOS = 'datos-' + VERSION;   // rutas, puntos, checklists, inspectores
 
@@ -26,6 +26,8 @@ var ARCHIVOS_SHELL = [
   './js/app.js',
   './js/install.js',
   './js/db-helper.js',
+  './js/config.js',
+  './js/nube.js',
   './js/geo-helper.js',
   './js/camera-helper.js',
   './js/sync-helper.js',
@@ -181,13 +183,12 @@ self.addEventListener('fetch', function (evento) {
 
 /* =========================================================
    BACKGROUND SYNC (Integrante 3)
-   Lee el outbox de IndexedDB (db-helper.js) y, si hay red,
-   marca rondines y tickets como 'sincronizado'.
+   Lee el outbox de IndexedDB (db-helper.js), sube rondines y tickets
+   a Firebase (nube.js) y los marca como 'sincronizado'.
    Chrome/Android dispara el evento 'sync' aunque la PWA esté cerrada.
    Safari no tiene SyncManager: la página manda { tipo: 'sincronizar' }.
-   La API es estática: GitHub Pages responde 404 o 405 y el servidor
-   local responde 501. Esa respuesta HTTP confirma que hay red; sin
-   red, fetch rechaza y el navegador reintenta el sync.
+   Sin sesión en la nube los registros se quedan 'pendiente'.
+   Si falla la red o la nube, la promesa se rechaza y se reintenta.
    ========================================================= */
 
 var envioEnCurso = null;
@@ -198,21 +199,6 @@ function avisarClientes(mensaje) {
     .then(function (clientes) {
       clientes.forEach(function (cliente) { cliente.postMessage(mensaje); });
     });
-}
-
-function publicar(lote) {
-  return fetch('./api/sincronizar', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rondines: lote.rondines, tickets: lote.tickets })
-  }).then(function (respuesta) {
-    // Sin backend: GitHub Pages contesta 404 o 405 y el servidor local 501,
-    // y eso confirma que hay red. Un error real del servidor se reintenta.
-    if (respuesta.status >= 500 && respuesta.status !== 501) {
-      return Promise.reject(new Error('Error del servidor ' + respuesta.status));
-    }
-    return true;
-  });
 }
 
 function marcarLote(lote) {
@@ -240,18 +226,22 @@ function enviarPendientes(opciones) {
     lote.rondines = lote.rondines || [];
     lote.tickets = lote.tickets || [];
 
+    var nada = { rondines: 0, tickets: 0, total: 0 };
     if (lote.rondines.length === 0 && lote.tickets.length === 0) {
-      return { rondines: 0, tickets: 0, total: 0 };
+      return nada;
     }
 
-    return publicar(lote).then(function () {
-      return marcarLote(lote);
-    }).then(function () {
-      return {
-        rondines: lote.rondines.length,
-        tickets: lote.tickets.length,
-        total: lote.rondines.length + lote.tickets.length
-      };
+    return Nube.token().then(function (token) {
+      if (!token) { return nada; }
+      return Nube.subirLote(lote).then(function () {
+        return marcarLote(lote);
+      }).then(function () {
+        return {
+          rondines: lote.rondines.length,
+          tickets: lote.tickets.length,
+          total: lote.rondines.length + lote.tickets.length
+        };
+      });
     });
   }).then(function (resumen) {
     if (resumen.total > 0) {

@@ -4,3 +4,5 @@ Thumbs.db
 .idea/
 node_modules/
 .claude/
+# Llave de administrador de Firebase: nunca se sube
+*firebase-adminsdk*.json

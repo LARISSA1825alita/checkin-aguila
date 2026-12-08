@@ -14,12 +14,13 @@ var CLAVES = {
   rutas_control: 'idRuta',
   checklists_zona: 'idPunto',
   outbox_rondines: 'folioRondin',
-  ordenes_mantenimiento: 'folioTicket'
+  ordenes_mantenimiento: 'folioTicket',
+  nube: 'clave' // credencial y copia de lo que viene de otros teléfonos
 };
 
 var DB = {
   NOMBRE: 'checkin_aguila',
-  VERSION: 1,
+  VERSION: 2,
   conexion: null, // guardamos la base abierta para no abrirla cada vez
 
   /* ---------- Abrir la base y crear los stores ---------- */
@@ -33,14 +34,14 @@ var DB = {
       // Solo corre la primera vez (o al subir VERSION): aquí se crean los stores
       peticion.onupgradeneeded = function () {
         var db = peticion.result;
-        db.createObjectStore('rutas_control', { keyPath: CLAVES.rutas_control });
-        db.createObjectStore('checklists_zona', { keyPath: CLAVES.checklists_zona });
-
-        var outbox = db.createObjectStore('outbox_rondines', { keyPath: CLAVES.outbox_rondines });
-        outbox.createIndex('estatusSync', 'estatusSync');
-
-        var ordenes = db.createObjectStore('ordenes_mantenimiento', { keyPath: CLAVES.ordenes_mantenimiento });
-        ordenes.createIndex('estatusSync', 'estatusSync');
+        // Crea solo los que falten: quien ya tenía la versión 1 conserva sus datos
+        Object.keys(CLAVES).forEach(function (nombre) {
+          if (db.objectStoreNames.contains(nombre)) { return; }
+          var store = db.createObjectStore(nombre, { keyPath: CLAVES[nombre] });
+          if (nombre === 'outbox_rondines' || nombre === 'ordenes_mantenimiento') {
+            store.createIndex('estatusSync', 'estatusSync');
+          }
+        });
       };
 
       peticion.onsuccess = function () {
